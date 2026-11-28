@@ -93,3 +93,17 @@ uv run --frozen --extra train python -m unittest discover -s tests -p 'test_dino
 ```
 
 Tests cover actual tiny DINOv3/PEFT gradients, frozen weights, register-token exclusion, border preservation, head initialization, training/selection/reload, failed-result preservation, checksum tampering, complete prediction joins, invalid labels, six-run recipe consistency, and data-derived PNG rendering. Pretrained weights, real CUDA quality/speed, and RunPod lifecycle integration require separate verification.
+
+## Frozen-feature A/B for linear training
+
+Run both commands on the same host and checkout with the same prepared dataset and model cache. Each arm starts a fresh process and uses the seed-17 linear learning rate. Use fresh output directories.
+
+```sh
+python scripts/run_dinov3.py train --mode linear --backbone-size base --seed 17 --learning-rate 0.003 --dataset data/wm811k-lot17 --output results/linear-full
+python scripts/run_dinov3.py train --mode linear --backbone-size base --seed 17 --learning-rate 0.003 --dataset data/wm811k-lot17 --output results/linear-cached --cache-linear-features
+python analysis/dinov3_linear_cache.py results/linear-full results/linear-cached
+```
+
+The opt-in arm encodes the 790 training maps and 160 validation maps once in manifest order. Each epoch uses the same shuffled training indices as the full-image arm. After selecting the earliest best epoch, the cached arm reloads its selected head and scores all 160 images through the complete encoder again. The published prediction and latency files use that full-image pass. Cached validation timing in the epoch history covers the head only.
+
+Inspect all ten paired losses and macro-F1 values, the selected epochs, changed labels, probability and parameter differences. Both arms should have 990 updates and 7,900 training presentations. Runtime includes extraction and the cached arm's final full-image pass; the initial dataset audit precedes both training timers. Compare peak CUDA allocation and total elapsed time alongside accuracy. The existing size-confirmation workflow uses full-image training for its frozen comparison.

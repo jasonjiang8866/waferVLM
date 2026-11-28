@@ -94,27 +94,75 @@ class DinoModelTests(unittest.TestCase):
         expected = model.head(torch.cat((torch.ones(1, 32), torch.full((1, 32), 3.)), dim=1))
         torch.testing.assert_close(actual, expected)
 
+    @staticmethod
+    def dataset(root):
+        dataset = root / "data"
+        dataset.mkdir()
+        (dataset / "dataset.json").write_text("{}")
+        rows = {}
+        for split in ("train", "validation"):
+            rows[split] = []
+            for i, label in enumerate(LABELS):
+                path = dataset / f"{split}-{i}.png"
+                image = Image.new("RGB", (256, 256), (0, 90, 180))
+                for y in range(16 * i, 16 * i + 16):
+                    for x in range(256):
+                        image.putpixel((x, y), (255, 220, 0))
+                image.save(path)
+                rows[split].append(dict(id=f"{split}-{i}", split=split, label=label,
+                    image=path.name, image_sha256=sha256_file(path)))
+        return dataset, rows
+
+    def test_cached_linear_fit_matches_paired_full_image_fit(self):
+        from analysis.dinov3_linear_cache import compare
+        from wafervlm.dinov3 import recipe, train
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset, rows = self.dataset(root)
+            # Force a short last batch in both extraction and shuffled training.
+            cfg = dict(recipe(), batch_size=3, dataset_sha256=sha256_file(dataset / "dataset.json"))
+            encoded = []
+            def backbone(*args, **kwargs):
+                model = self.backbone()
+                def count(module, args, kwargs):
+                    encoded.append(len(kwargs["pixel_values"]))
+                model.register_forward_pre_hook(count, with_kwargs=True)
+                return model
+
+            with patch("wafervlm.dinov3.check_data", return_value=rows), \
+                    patch("wafervlm.dinov3.load_backbone", side_effect=backbone), \
+                    patch("wafervlm.dinov3.recipe", return_value=cfg):
+                for cached, name, expected_samples in [(False, "full", 48), (True, "cached", 24)]:
+                    encoded.clear()
+                    train(dataset, root / name, "linear", epochs=3, device="cpu", cache_linear_features=cached)
+                    self.assertEqual(sum(encoded), expected_samples)
+                with self.assertRaisesRegex(ValueError, "frozen linear"):
+                    train(dataset, root / "lora", "lora", device="cpu", cache_linear_features=True)
+
+            report = compare(root / "full", root / "cached")
+            self.assertEqual(report["cached_features"], {"train": 8, "validation": 8})
+            self.assertEqual(report["optimizer_steps"], 9)
+            self.assertEqual(report["changed_label_ids"], [])
+            self.assertEqual(*report["selected_epochs"])
+            self.assertLess(report["max_weight_delta"], 1e-5)
+            self.assertLess(report["max_probability_delta"], 1e-5)
+            for epoch in report["epochs"]:
+                self.assertEqual(epoch["macro_f1_delta"], 0)
+                self.assertLess(abs(epoch["train_loss_delta"]), 1e-5)
+                self.assertLess(abs(epoch["validation_loss_delta"]), 1e-5)
+            history = json.loads((root / "cached/history.json").read_text())
+            self.assertNotIn("mean_end_to_end_seconds", history[0]["validation"])
+            score = json.loads((root / "cached/metrics.json").read_text())
+            self.assertIn("mean_end_to_end_seconds", score)
+
     def test_real_training_selection_reload_and_tamper_rejection(self):
         from wafervlm.dinov3 import train, evaluate, recipe
         from wafervlm.confirmation import verify_tree
         from wafervlm.core import metrics, read_jsonl
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            dataset = root / "data"
-            dataset.mkdir()
-            (dataset / "dataset.json").write_text("{}")
-            rows = {}
-            for split in ("train", "validation"):
-                rows[split] = []
-                for i, label in enumerate(LABELS):
-                    path = dataset / f"{split}-{i}.png"
-                    image = Image.new("RGB", (256, 256), (0, 90, 180))
-                    for y in range(16 * i, 16 * i + 16):
-                        for x in range(256):
-                            image.putpixel((x, y), (255, 220, 0))
-                    image.save(path)
-                    rows[split].append(dict(id=f"{split}-{i}", split=split, label=label,
-                        image=path.name, image_sha256=sha256_file(path)))
+            dataset, rows = self.dataset(root)
             cfg = {**recipe(), "dataset_sha256": sha256_file(dataset / "dataset.json")}
             with patch("wafervlm.dinov3.check_data", return_value=rows), \
                     patch("wafervlm.dinov3.load_backbone", side_effect=self.backbone), \

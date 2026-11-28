@@ -19,6 +19,8 @@ def main():
     training.add_argument("--seed", type=int, choices=(17, 42, 123), default=17)
     training.add_argument("--learning-rate", type=float)
     training.add_argument("--epochs", type=int, default=recipe()["epochs"])
+    training.add_argument("--cache-linear-features", action="store_true",
+                          help="Experimental linear-only fit with cached frozen features")
     evaluation = commands.add_parser("evaluate", help="Reload selected weights; validation only, batch size one")
     evaluation.add_argument("--trained", required=True)
     for sub in (training, evaluation):

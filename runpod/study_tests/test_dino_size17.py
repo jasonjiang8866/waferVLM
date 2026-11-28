@@ -68,6 +68,14 @@ class SizePilotTests(unittest.TestCase):
             pair=accepted['comparisons']['lora']
             self.assertEqual(sum(pair['counts'].values()),160)
             self.assertEqual(pair['loc_ids']['base_only'],[r['id'] for r in reference if r['label']=='loc'])
+            linear = root / 'models/base-linear'
+            run = json.loads((linear / 'run.json').read_text())
+            write_json(linear / 'run.json', {**run, 'config': {**run['config'], 'cache_linear_features': True}})
+            seal_output(linear)
+            with self.assertRaisesRegex(ValueError, 'training export'):
+                size.verify(root, launch)
+            write_json(linear / 'run.json', run)
+            seal_output(linear)
             info['base_weights_sha256']=size.BACKBONES['small'].weights_sha256
             write_json(folder/'run.json',info)
             seal_output(folder)
