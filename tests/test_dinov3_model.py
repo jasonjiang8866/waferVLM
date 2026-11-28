@@ -114,7 +114,7 @@ class DinoModelTests(unittest.TestCase):
         return dataset, rows
 
     def test_cached_linear_fit_matches_paired_full_image_fit(self):
-        from analysis.dinov3_linear_cache import compare
+        from wafervlm.dinov3_linear_cache import compare
         from wafervlm.dinov3 import recipe, train
 
         with tempfile.TemporaryDirectory() as tmp:

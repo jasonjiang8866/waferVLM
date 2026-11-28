@@ -101,7 +101,7 @@ Run both commands on the same host and checkout with the same prepared dataset a
 ```sh
 python scripts/run_dinov3.py train --mode linear --backbone-size base --seed 17 --learning-rate 0.003 --dataset data/wm811k-lot17 --output results/linear-full
 python scripts/run_dinov3.py train --mode linear --backbone-size base --seed 17 --learning-rate 0.003 --dataset data/wm811k-lot17 --output results/linear-cached --cache-linear-features
-python analysis/dinov3_linear_cache.py results/linear-full results/linear-cached
+python -m wafervlm.dinov3_linear_cache results/linear-full results/linear-cached
 ```
 
 The opt-in arm encodes the 790 training maps and 160 validation maps once in manifest order. Each epoch uses the same shuffled training indices as the full-image arm. After selecting the earliest best epoch, the cached arm reloads its selected head and scores all 160 images through the complete encoder again. The published prediction and latency files use that full-image pass. Cached validation timing in the epoch history covers the head only.
