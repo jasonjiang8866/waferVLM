@@ -5,8 +5,7 @@ import tempfile
 from pathlib import Path
 
 from runpod.dinov3_size17 import GPU, paired
-from runpod.dinov3_study import FROZEN, ROOT, reference_for, unpack_zip, verify_predictions
-from wafervlm.confirmation import verify_tree
+from runpod.dinov3_study import FROZEN, ROOT, reference_for, unpack_zip, verify_predictions, verify_training
 from wafervlm.core import read_jsonl, sha256_file
 
 PILOT = ROOT / 'docs/showcase/dinov3-size17/acceptance.json'
@@ -33,16 +32,13 @@ def small_models(archive, reference):
                 continue
             name = f"seed{ep['seed']}-small-{ep['mode']}"
             folder = root/'models'/ep['name']
-            hashes = verify_tree(folder)
-            info = json.loads((folder/'run.json').read_text())
-            if (hashes != ep['training_checksums'] or hashes['selected.safetensors'] != ep['weight_sha256']
-                    or info['gpu'] != GPU or info['config']['seed'] != ep['seed']
-                    or info['config']['mode'] != ep['mode']):
+            observed = verify_training(folder, reference, ep['name'])
+            if observed != ep or observed['training_gpu'] != GPU or name in models:
                 raise ValueError('Small training export differs from frozen endpoint: '+name)
             rows = read_jsonl(folder/'predictions.jsonl')
             score = verify_predictions(rows, reference)
             models[name] = dict(**score, selected_epoch=ep['selected_epoch'], selected_sha256=ep['weight_sha256'],
-                                predictions_sha256=hashes['predictions.jsonl'])
+                                predictions_sha256=observed['training_checksums']['predictions.jsonl'])
             labels[name] = [r['prediction'] for r in rows]
     expected = {f'seed{s}-small-{m}' for s in (42, 123) for m in ('linear', 'lora')}
     if set(models) != expected:

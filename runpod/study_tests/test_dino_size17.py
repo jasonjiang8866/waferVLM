@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from runpod import dinov3_size17 as size
 from runpod.dinov3_study_controller import ROOT, overlay, check_create_payload
@@ -87,8 +88,61 @@ class SizePilotTests(unittest.TestCase):
             self.assertEqual(name, f'seed{seed}-base-{mode}')
             self.assertEqual(args[args.index('--seed')+1], str(seed))
 
+    def test_small_comparators_recheck_recipe_after_checksums_match(self):
+        from runpod import dinov3_size_confirmation as confirm
+        from runpod.dinov3_study import verify_training
+        from wafervlm.confirmation import verify_tree
+        from wafervlm.core import read_jsonl
+
+        reference = size.reference_for('validation')
+        predictions = read_jsonl(ROOT / 'docs/showcase/dinov3-size17/small-linear.jsonl')
+        score = metrics(predictions)
+        protocol, cfg = size.plan(), size.recipe('small')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pins = []
+            for seed, _, mode, _ in size.training_arms('size-confirmation'):
+                name = f'seed{seed}-{mode}'
+                folder = root / 'models' / name
+                folder.mkdir(parents=True)
+                info = {k: cfg[k] for k in ('model_id', 'model_revision', 'dataset_sha256', 'validation_sha256')}
+                info.update(config=dict(cfg, mode=mode, seed=seed, device='cuda',
+                                        learning_rate=protocol['learning_rates'][mode]),
+                            source_sha=protocol['image_source_sha'], gpu=size.GPU,
+                            image_digest=protocol['image'].split('@')[1],
+                            base_weights_sha256=protocol['base_weights_sha256'])
+                write_json(folder / 'run.json', info)
+                write_jsonl(folder / 'predictions.jsonl', predictions)
+                write_json(folder / 'metrics.json', score)
+                write_json(folder / 'status.json', dict(status='completed'))
+                write_json(folder / 'history.json', [
+                    dict(epoch=i, optimizer_steps=99*i, examples_seen=790*i, validation=score)
+                    for i in range(1, 11)])
+                write_json(folder / 'training.json', dict(status='completed', selected_epoch=1,
+                    selected_macro_f1=score['macro_f1'], examples_seen=7900, optimizer_steps=990,
+                    test_evaluated=False, holdout_accessed=False,
+                    nonzero_adapter_gradient_steps=990 if mode == 'lora' else 0))
+                (folder / 'selected.safetensors').write_bytes(b'synthetic head')
+                seal_output(folder)
+                pins.append(verify_training(folder, reference, name))
+
+            manifest = root / 'frozen.json'
+            freeze = dict(artifact={}, endpoints=pins)
+            write_json(manifest, freeze)
+            with patch.object(confirm, 'FROZEN', manifest), patch.object(confirm, 'unpack_zip', return_value=root):
+                models, _ = confirm.small_models(None, reference)
+                self.assertEqual(len(models), 4)
+                for key, value in [('learning_rate', .007), ('epochs', 9), ('batch_size', 4)]:
+                    with self.subTest(field=key):
+                        changed = dict(info, config={**info['config'], key: value})
+                        write_json(folder / 'run.json', changed)
+                        seal_output(folder)
+                        pins[-1]['training_checksums'] = verify_tree(folder)
+                        write_json(manifest, freeze)
+                        with self.assertRaisesRegex(ValueError, 'Training recipe'):
+                            confirm.small_models(None, reference)
+
     def test_confirmation_report_keeps_seed_pairs_separate(self):
-        from unittest.mock import patch
         from runpod import dinov3_size_confirmation as confirm
         ref = size.reference_for('validation')
         truth = [r['label'] for r in ref]
