@@ -31,3 +31,57 @@ class MatchedEpoch(unittest.TestCase):
             self.assertEqual([i for i in control if i in remainder], [i for i in matched if i in remainder])
         with self.assertRaises(ValueError):
             pair_epoch(ids, pairs + pairs[:1])
+
+
+class Q2EvidenceReplay(unittest.TestCase):
+    def test_protected_order_replays_and_keeps_each_pairs_update(self):
+        from tempfile import TemporaryDirectory
+        from qwen_q2_order import EVIDENCE, FIT, audit, read_control
+
+        with TemporaryDirectory() as tmp:
+            audit(Path(tmp))
+            for name in ("candidate-order.json", "order-summary.json"):
+                self.assertEqual((Path(tmp) / name).read_bytes(), (EVIDENCE / name).read_bytes())
+        control, labels = read_control(EVIDENCE / "control-order.csv")
+        pairs = json.loads((FIT.parent / "training-pairs.json").read_text())
+        matched = pair_epoch(control, pairs)
+        candidate = json.loads((EVIDENCE / "candidate-order.json").read_text())
+        self.assertCountEqual(candidate, control)
+        for i, key in enumerate(control):
+            if labels[key] == "near-full":
+                self.assertEqual(candidate[i], key)
+        for p in pairs:
+            i = candidate.index(p["anchor"])
+            self.assertEqual(i // 8, matched.index(p["anchor"]) // 8)
+            self.assertEqual(candidate[i + 1], p["peer"])
+            self.assertEqual(i // 8, (i + 1) // 8)
+        summary = json.loads((EVIDENCE / "order-summary.json").read_text())
+        self.assertEqual(summary["candidate"]["unpaired_cross_update"], 30)
+        self.assertEqual(summary["matched"]["unpaired_cross_update"], 441)
+
+    def test_validation_replays_and_plate_contains_all_frozen_near_full_images(self):
+        import hashlib
+        import io
+        from tempfile import TemporaryDirectory
+        from PIL import Image
+        from qwen_q2_errors import paired_rows, write_tables
+        from qwen_q2_order import EVIDENCE
+
+        rows, reference, endpoints = paired_rows()
+        with TemporaryDirectory() as tmp:
+            write_tables(rows, endpoints, Path(tmp))
+            for path in Path(tmp).iterdir():
+                self.assertEqual(path.read_bytes(), (EVIDENCE / path.name).read_bytes())
+        ordering = {"regressed": 0, "both_wrong": 1, "both_correct": 2, "corrected": 3}
+        cases = sorted((r for r in rows if r["label"] == "near-full"),
+                       key=lambda r: (ordering[r["transition"]], r["lot"], r["id"]))
+        expected = [reference[r["id"]]["image_sha256"] for r in cases]
+        # Re-encode each unscaled 256x256 tile using the frozen dataset's PNG settings.
+        found = []
+        with Image.open(EVIDENCE / "near-full.png") as plate:
+            for i in range(20):
+                x, y = 20 + i % 4 * 292, 96 + i // 4 * 365 + 28
+                buf = io.BytesIO()
+                plate.crop((x, y, x + 256, y + 256)).save(buf, format="PNG")
+                found.append(hashlib.sha256(buf.getvalue()).hexdigest())
+        self.assertEqual(found, expected)

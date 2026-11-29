@@ -1,0 +1,9 @@
+true_label,center,donut,edge-loc,edge-ring,loc,near-full,random,scratch,invalid
+center,8,4,1,0,4,0,1,2,0
+donut,1,17,0,0,1,0,0,1,0
+edge-loc,0,0,16,2,1,0,0,1,0
+edge-ring,0,0,1,19,0,0,0,0,0
+loc,0,2,4,0,7,0,1,6,0
+near-full,0,1,4,0,1,11,3,0,0
+random,0,3,1,1,0,0,15,0,0
+scratch,0,1,6,0,1,0,0,12,0
