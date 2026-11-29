@@ -14,7 +14,7 @@ on:
       phase:
         description: 'Holdout requires six weight hashes already committed'
         type: choice
-        options: [validation, holdout, size17, size-confirmation]
+        options: [validation, holdout, size17, size-confirmation, size-holdout]
         default: validation
       gpu:
         description: 'auto checks 4090 first, then approved 5090; CUDA >=12.8'
@@ -61,13 +61,20 @@ jobs:
       - name: Offline study contract tests
         run: uv run --frozen python -m unittest discover -s runpod/study_tests -p test_dino_study.py -v
       - name: Check size worker and acceptance contract
-        if: inputs.phase == 'size17' || inputs.phase == 'size-confirmation'
+        if: startsWith(inputs.phase, 'size')
         run: uv run --frozen python -m unittest discover -s runpod/study_tests -p test_dino_size17.py -v
       - name: Stage the pinned Base files on the runner before paid allocation
-        if: inputs.phase == 'size17' || inputs.phase == 'size-confirmation'
+        if: startsWith(inputs.phase, 'size')
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: uv run --frozen --with huggingface-hub==1.33.0 python -m runpod.dinov3_size17 stage
+      - name: Verify the twelve selected tensors before any paid allocation
+        if: inputs.phase == 'size-holdout'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --frozen python -m unittest discover -s runpod/study_tests -p test_dino_size_holdout.py
+          uv run --frozen python -m runpod.dinov3_size_holdout stage
       - name: Reconcile DINO-only ledger, frozen inputs, image, inventory and current quote
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,6 +107,8 @@ jobs:
         if: always()
         with:
           name: dinov3-study-${{ inputs.phase }}-${{ github.run_id }}
-          path: dinov3-study-results/
+          path: |
+            dinov3-study-results/
+            ${{ inputs.phase == 'size-holdout' && '!dinov3-study-results/experiment.tar.gz' || '' }}
           retention-days: 90
           if-no-files-found: warn

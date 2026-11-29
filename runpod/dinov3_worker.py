@@ -57,6 +57,9 @@ class Handler(BaseHTTPRequestHandler):
     def upload_root(self):
         return cache_root()
 
+    def upload_path(self, name):
+        return self.upload_root() / name
+
     def allows_upload(self):
         return os.environ.get('DINO_WEIGHTS_MODE') != 'embedded'
 
@@ -73,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             size = 0
         span = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', self.headers.get('Content-Range', ''))
-        if self.path != '/weights/' + name or name not in FILES or not span:
+        if self.path != '/weights/' + name or name not in self.weight_limits or not span:
             self.send_error(400)
             return
         start, end, total = map(int, span.groups())
@@ -84,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
         # Read at most one bounded chunk. Commit only authenticated, hash-checked
         # bytes. Replaying an acknowledged chunk is safe after a lost response.
         with LOCK:
-            target = self.upload_root() / name
+            target = self.upload_path(name)
             target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_suffix('.upload')
             self.connection.settimeout(45)
@@ -112,8 +115,8 @@ class Handler(BaseHTTPRequestHandler):
                         temporary.unlink()
                         raise ValueError('weight_hash_mismatch')
                     temporary.replace(target)
-                    STATE['received'] = [n for n in FILES if (self.upload_root() / n).is_file()]
-                    if len(STATE['received']) == len(FILES):
+                    STATE['received'] = [n for n in self.weight_limits if self.upload_path(n).is_file()]
+                    if len(STATE['received']) == len(self.weight_limits):
                         READY.set()
             except Exception:
                 self.send_error(400)
