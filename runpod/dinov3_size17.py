@@ -59,7 +59,13 @@ def verify(root, launch, small_archive=None):
         raise ValueError('Worker validation manifest changed')
     models, predictions = {}, {}
     arms = training_arms(launch['phase'])
-    if {p.name for p in (root/'models').iterdir()} != {arm[3] for arm in arms} or (root/'holdout').exists():
+    model_names = {arm[3] for arm in arms}
+    # The bounded training CLI writes a sibling <model>.log for each child process.
+    expected_logs = {name + '.log' for name in model_names}
+    entries = list((root / 'models').iterdir())
+    directories = {p.name for p in entries if p.is_dir() and not p.is_symlink()}
+    logs = {p.name for p in entries if p.name in expected_logs and p.is_file() and not p.is_symlink()}
+    if directories != model_names or len(directories) + len(logs) != len(entries) or (root/'holdout').exists():
         raise ValueError('Unexpected size study outputs')
     for seed, size, mode, name in arms:
         folder = root / 'models' / name
