@@ -65,6 +65,22 @@ class SizePilotTests(unittest.TestCase):
                 seal_output(folder)
             accepted=size.verify(root,launch)
             self.assertEqual(accepted['validation_predictions'],640)
+            models = root / 'models'
+            for backbone, mode in size.ARMS:
+                (models / f'{backbone}-{mode}.log').write_text('CLI child output\n')
+            self.assertEqual(size.verify(root, launch), accepted)
+            for unexpected in (models / 'unknown.log', models / 'extra-model', root / 'holdout'):
+                with self.subTest(unexpected=unexpected.name):
+                    if unexpected.suffix:
+                        unexpected.touch()
+                    else:
+                        unexpected.mkdir()
+                    with self.assertRaisesRegex(ValueError, 'Unexpected size study outputs'):
+                        size.verify(root, launch)
+                    if unexpected.is_file():
+                        unexpected.unlink()
+                    else:
+                        unexpected.rmdir()
             pair=accepted['comparisons']['lora']
             self.assertEqual(sum(pair['counts'].values()),160)
             self.assertEqual(pair['loc_ids']['base_only'],[r['id'] for r in reference if r['label']=='loc'])
