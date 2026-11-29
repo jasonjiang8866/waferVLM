@@ -67,6 +67,18 @@ Selected learning rates: linear **0.003** (epoch 10); LoRA **0.0001**, head **0.
 
 [Full six-trial results, reload differences and cost evidence](docs/dinov3-seed17-results.md) · [Complete predictions and class probabilities in Git](docs/showcase/dinov3-seed17/README.md#complete-predictions-and-probabilities) · [Download selected heads/adapters and complete run evidence](https://github.com/jasonjiang8866/waferVLM/actions/runs/43716864164/artifacts/14163676440) (Actions retention: 2027-02-13).
 
+### Where the seed-17 Small LoRA scores come from
+
+These three runs scored the same 160 development maps at batch size 8.
+
+| Training GPU | Prediction source | Selected weights (SHA-256 prefix) | Correct | Macro-F1 |
+|---|---|---|---:|---:|
+| RTX 5090 | [Selected training epoch on 5090](https://github.com/jasonjiang8866/waferVLM/actions/runs/43716864164) | `4cc6b86b051a` | 139/160 | 0.867173 |
+| RTX 5090 | [Same weights reloaded on 4090, first confirmation pass](https://github.com/jasonjiang8866/waferVLM/actions/runs/44537796019) | `4cc6b86b051a` | 140/160 | 0.873125 |
+| RTX 4090 | [Independent Small fit for the Small/Base pilot on 4090](https://github.com/jasonjiang8866/waferVLM/actions/runs/45728043478) | `9d77a3e7c7e0` | 140/160 | 0.873125 |
+
+Reloading on the 4090 changed two labels and gained one correct map. The independently trained 4090 model produced the same 160 labels as that reload. The separate batch-1 latency diagnostic is reported above. [Changed sample IDs](docs/dinov3-confirmation-results.md#preserve-the-historical-primary-result)
+
 ## Does a larger DINOv3 improve wafer classification?
 
 On the same RTX 4090, seed 17 and 160 development maps, ViT-S/16 LoRA classified **140/160** correctly (macro-F1 **0.8731**), and ViT-B/16 LoRA classified **144/160** correctly (**0.9003**). The paired macro-F1 difference was **+0.0272**. The comparison covers a single seed on the split used for epoch selection. [Four-arm results, loc changes and predictions](docs/showcase/dinov3-size17/README.md).
