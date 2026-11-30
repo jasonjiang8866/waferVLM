@@ -6,7 +6,7 @@ api="repos/$repo/actions/workflows/qwen-q2.yml"
 header="X-GitHub-Api-Version: 2026-03-10"
 
 usage() {
-  echo "Usage: bash $0 submit RECEIPT_DIR REF REVIEWED_SHA [--paid] | find RECEIPT_DIR" >&2
+  echo "Usage: bash $0 submit RECEIPT_DIR REF REVIEWED_SHA [--protected] [--paid] | find RECEIPT_DIR" >&2
   exit 2
 }
 
@@ -15,18 +15,23 @@ mode=$1
 dir=$2
 case "$mode" in
   submit)
-    [[ $# == 4 || ( $# == 5 && $5 == --paid ) ]] || usage
+    [[ $# -ge 4 && $# -le 6 ]] || usage
     ref=$3
     sha=$4
     [[ "$sha" =~ ^[0-9a-f]{40}$ && -n "$ref" ]] || usage
     paid=false
-    if [[ $# == 5 ]]; then
-      [[ "$ref" == main ]] || usage
-      paid=true
-    fi
+    arm=paired
+    shift 4
+    for flag in "$@"; do
+      case "$flag" in
+        --protected) [[ "$arm" == paired ]] || usage; arm=protected ;;
+        --paid) [[ "$ref" == main && "$paid" == false ]] || usage; paid=true ;;
+        *) usage ;;
+      esac
+    done
     gh auth status --hostname github.com >/dev/null
     payload=$(jq -n --arg ref "$ref" --arg sha "$sha" --arg id "$(python3 -c 'import uuid; print(uuid.uuid4().hex)')" \
-      --argjson paid "$paid" '{ref:$ref,inputs:{request_id:$id, expected_sha:$sha, confirm_paid:$paid}}')
+      --argjson paid "$paid" --arg arm "$arm" '{ref:$ref,inputs:{arm:$arm,request_id:$id, expected_sha:$sha, confirm_paid:$paid}}')
     mkdir -- "$dir" || { echo "Choose find to inspect an existing request." >&2; exit 1; }
     printf '%s\n' "$payload" > "$dir/request.json"
     echo "Request saved in $dir/request.json before dispatch." >&2

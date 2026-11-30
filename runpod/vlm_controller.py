@@ -28,7 +28,7 @@ from runpod.vlm_repeat_capacity import enabled as resume_retry, PIN as CAPACITY_
 from runpod.vlm_repeat_finish_capacity import PIN as FINISH_CAPACITY_PIN
 from runpod.vlm_repeat_startup_recovery import enabled as startup_retry, PIN as STARTUP_PIN, WORK_SECONDS as STARTUP_RETRY_WORK_SECONDS
 
-from runpod import q2_pilot
+from runpod import q2_pilot, q2_candidate
 from runpod.provider import (
     MIG,
     REPOSITORY,
@@ -165,6 +165,8 @@ def gpu_price_caps():
 
 def quote(rate, ledger=None):
     if q2_pilot.enabled():
+        if q2_pilot.protected():
+            return q2_candidate.prices(rate, DISK_HOURLY, ledger)
         return q2_pilot.prices(rate, DISK_HOURLY, ledger)
     if startup_retry() and not (evaluation() and resuming() and resume_retry() and finishing()):
         raise ValueError('Startup recovery is only valid for the final-two continuation')
@@ -309,10 +311,11 @@ def provenance():
 def preflight(api):
     identity()
     if q2_pilot.enabled():
+        config = q2_candidate.CONFIG if q2_pilot.protected() else ROOT / "docs/evidence/qwen-validation-area/training-pairs.json"
         evidence = dict(controller_sha=git("rev-parse","HEAD"), image=IMAGE,
                         anonymous_manifest_verified=verify_image_manifest(),
-                        config_sha256=hashlib.sha256((ROOT / "docs/evidence/qwen-validation-area/training-pairs.json").read_bytes()).hexdigest(),
-                        ledger=q2_pilot.recovery_ledger())
+                        config_sha256=hashlib.sha256(config.read_bytes()).hexdigest(),
+                        ledger=q2_candidate.ledger() if q2_pilot.protected() else q2_pilot.recovery_ledger())
     else:
         evidence = provenance()
         from runpod.vlm_ledger import reconcile
@@ -453,7 +456,10 @@ def authorization_guard():
     if remote.get("object", {}).get("sha") != os.environ["EXPECTED_SHA"]:
         raise RuntimeError("main moved; no paid launch")
     if q2_pilot.enabled():
-        q2_pilot.guard(run)
+        if q2_pilot.protected():
+            q2_candidate.guard(run)
+        else:
+            q2_pilot.guard(run)
         return
     from runpod.vlm_ledger import reconcile
     reconcile(run, require_current=True, output=OUT, seed=ledger_seed())
@@ -522,7 +528,10 @@ def cleanup(api):
                     evidence["cost"] = "unverified_no_local_intent"
                 if q2_pilot.enabled() and "started_epoch" in state:
                     evidence["within_budget"] &= estimate - q2_pilot.PRIOR_USD <= 5
-                    evidence["within_runtime"] &= evidence["estimated_total_seconds"] <= q2_pilot.PRIOR_MINUTES * 60 + 6000
+                    q2_minutes = state["cost"].get("pilot_cap_minutes", 100)
+                    evidence["within_runtime"] &= evidence["estimated_total_seconds"] <= (q2_pilot.PRIOR_MINUTES + q2_minutes) * 60
+                    if q2_minutes == q2_candidate.MAX_Q2_MINUTES:
+                        evidence["within_runtime"] &= elapsed <= q2_candidate.MAX_WORK + q2_candidate.CLEANUP
                 save("cleanup.json", evidence)
                 if evidence.get("within_budget") is False or evidence.get("within_runtime") is False:
                     raise RuntimeError("Estimated spend or runtime exceeded authorization")
@@ -559,6 +568,8 @@ def cleanup(api):
                               prior_spend_reserve_usd=prior['usd'],
                               prior_runtime_reserve_seconds=prior['seconds']),
                 )
+            if q2_pilot.enabled() and matches[0]["env"].get("WAFER_Q2_ARM") == "protected":
+                state["cost"]["pilot_cap_minutes"] = q2_candidate.MAX_Q2_MINUTES
             state["pod_id"] = pod_id
             save("provision.json", state)
             try:
@@ -661,7 +672,7 @@ def launch(api):
             "image": IMAGE, "gpu": evidence["gpu"],
             "gpu_hourly_usd": evidence["cost"]["gpu_hourly_usd"], "ledger": evidence["ledger"]}
     if q2_pilot.enabled():
-        spec.update(phase="q2-pair-pilot", config_sha256=evidence["config_sha256"])
+        spec.update(phase=q2_pilot.profile(), config_sha256=evidence["config_sha256"])
     elif evaluation():
         spec.update(phase='validation-repeats', config_sha256=evidence['config_sha256'],
                     input_manifest_sha256=evidence['inputs']['manifest_sha256'])
@@ -724,6 +735,8 @@ def launch(api):
             "WAFER_DATASET_SHA": json.loads((ROOT / "docs/evidence/wm811k-lot17.json").read_text())["dataset_sha256"],
         },
     }
+    if q2_pilot.enabled() and q2_pilot.protected():
+        payload["env"]["WAFER_Q2_ARM"] = "protected"
     if q2_pilot.enabled() and len(json.dumps(payload).encode()) > 60 * 1024:
         raise RuntimeError("Q2 Pod payload exceeds the tested transport bound")
     if evaluation():
@@ -871,13 +884,14 @@ def launch(api):
                     result.get("source_sha") != SOURCE
                     or result.get("config_sha256") != evidence["config_sha256"]
                     or result.get("controller_sha") != evidence["controller_sha"]
-                    or result.get("profiles") != (["q2-pair-pilot"] if q2_pilot.enabled() else ["final-holdout"] if holdout() else ["validation-repeats"] if evaluation() else ["seed-confirmation"])
+                    or result.get("profiles") != ([q2_pilot.profile()] if q2_pilot.enabled() else ["final-holdout"] if holdout() else ["validation-repeats"] if evaluation() else ["seed-confirmation"])
                     or (not q2_pilot.enabled() and not evaluation() and result.get("seed") != training_seed())
                     or not (OUT / "experiment.tar.gz").is_file()
                 ):
                     raise RuntimeError("Result provenance/completeness mismatch")
                 if q2_pilot.enabled():
-                    accepted = q2_pilot.verify(OUT / "experiment.tar.gz", spec)
+                    verifier = q2_candidate.verify if q2_pilot.protected() else q2_pilot.verify
+                    accepted = verifier(OUT / "experiment.tar.gz", spec)
                 elif holdout():
                     import tempfile
                     from runpod.confirmation_verify import unpack

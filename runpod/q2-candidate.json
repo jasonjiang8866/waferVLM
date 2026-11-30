@@ -1,0 +1,11 @@
+{
+  "candidate_sha256": "d489fa5db647778ea8556c0e4eecdfb32c54413e6d4900a3fcda8865b22f5955",
+  "control_sha256": "2bcc0565fd923adac91189ae7dfc16a458a307a9864b910a015bc79a8be7b6a2",
+  "initial_trainable_sha256": "908420aa564383d5d7dab9afa14986c5fb2b0281d8368a55d80cd5ccd78bc05b",
+  "reference_driver": "595.112.07",
+  "reference_gpu": "NVIDIA GeForce RTX 4090",
+  "runtime_sha256": {
+    "train": "b884f8417a3ba0e16363b8c1af1d0bf27d31dee7fe85d23a43b7423b80374e8c",
+    "validation": "ef0351ccf7cf883cf832a911cdb14ed65f31f5bd44ca1ba3d69ed492a7eaaadc"
+  }
+}

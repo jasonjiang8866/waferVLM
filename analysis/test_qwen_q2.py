@@ -85,3 +85,55 @@ class Q2EvidenceReplay(unittest.TestCase):
                 plate.crop((x, y, x + 256, y + 256)).save(buf, format="PNG")
                 found.append(hashlib.sha256(buf.getvalue()).hexdigest())
         self.assertEqual(found, expected)
+
+
+class ProtectedCandidateScoring(unittest.TestCase):
+    def test_archived_inputs_score_as_themselves_and_misalignment_fails(self):
+        import shutil
+        import tempfile
+        from runpod import q2_candidate as candidate
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copy(candidate.ROOT / "docs/showcase/dinov3-seed17/validation.jsonl", root)
+            out = root / "candidate/validation"
+            out.mkdir(parents=True)
+            for arm in ("control", "matched"):
+                path = out / "predictions.jsonl"
+                shutil.copy(candidate.PILOT / arm / "validation/predictions.jsonl", path)
+                report = candidate.compare_predictions(root)
+                self.assertEqual(report["arms"]["candidate"], report["arms"][arm])
+                self.assertEqual(len(report["paired_predictions"]), 160)
+                self.assertFalse(report["meets_pilot_criteria"])
+                self.assertEqual(report["near_full_at_least_control"], arm == "control")
+                self.assertEqual(report["retains_matched_q2_hits"], arm == "matched")
+            path.write_text("\n".join(reversed(path.read_text().splitlines())) + "\n")
+            with self.assertRaisesRegex(ValueError, "reordered"):
+                candidate.compare_predictions(root)
+
+    def test_run_trains_only_one_fresh_candidate_then_validates_its_adapter(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from qwen_q2_candidate import CONFIG, run
+        from qwen_q2_order import EVIDENCE
+        from wafervlm import experiment
+
+        config = json.loads(CONFIG.read_text())
+        order = json.loads((EVIDENCE / "candidate-order.json").read_text())
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model = root / "out/candidate/train"
+            def fake_train(dataset, output, **kwargs):
+                self.assertEqual(output, model)
+                self.assertEqual(kwargs["epoch_order"], (["control"], order))
+                self.assertEqual(kwargs["expected_initial_sha256"], config["initial_trainable_sha256"])
+                self.assertEqual((kwargs["steps"], kwargs["accumulation"], kwargs["seed"], kwargs["device"]), (99, 8, 17, "cuda"))
+                output.mkdir(parents=True)
+                (output / "epoch-order.json").write_bytes((EVIDENCE / "candidate-order.json").read_bytes())
+                return output
+            with patch("qwen_q2_candidate.read_orders", return_value=(["control"], order)), \
+                    patch.object(experiment, "train", side_effect=fake_train) as train, patch.object(experiment, "evaluate") as evaluate:
+                run(root / "dataset", root / "out")
+                train.assert_called_once()
+                evaluate.assert_called_once_with(root / "dataset", root / "out/candidate/validation",
+                                                 split="validation", adapter=model / "adapter")

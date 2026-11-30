@@ -51,3 +51,19 @@ With the [prepared public lot17 dataset](../scripts/prepare_public_data.py), reg
 uv run --frozen python analysis/qwen_q2_errors.py /tmp/qwen-audit --dataset data/wm811k-lot17
 uv run --frozen python analysis/qwen_q2_order.py /tmp/qwen-audit --train-manifest data/wm811k-lot17/train.jsonl
 ```
+
+### Running the candidate
+
+Select `protected` in the Q2 workflow's **arm** input and supply the exact reviewed revision. The default `confirm_paid=false` runs the inventory and ledger checks on main. A paid dispatch requires explicit authorization for the protected candidate and its cumulative Q2 time allowance. The original paired option keeps its 100-minute cap. Both use the same campaign concurrency group and independent cleanup workflow. [Manual Q2 workflow](../.github/workflows/qwen-q2.yml)
+
+The existing dispatch helper accepts `--protected` for a read-only preflight and `--protected --paid` for an authorized run. Each submit uses a new receipt directory.
+
+The candidate consumes at most 45 minutes from allocation intent for startup, dataset preparation, training, validation and artifact retrieval, with ten minutes reserved for cleanup. Its proposed cumulative Q2 allowance is 130 minutes and US$5, including the previously reconciled 72.35 minutes and estimated US$1.0840. The controller checks the earlier run’s primary and independent receipts and allows a single protected-arm intent. GPU pricing and regions are checked at dispatch.
+
+The worker verifies both exact permutations against the frozen training IDs, checks the initial LoRA hash before its first optimizer step, and exports the observed order, trained adapter and 160 validation predictions. The controller pins the historical train/evaluation settings, package versions, model and processor identities. The result records the GPU and driver for hardware comparison. It recomputes the three prespecified quality gates and separately reports whether near-full recall reaches 11/20 and Q2 loc hits reach 5/9. A complete run can miss a quality target.
+
+To run the candidate directly in the pinned Qwen training image with the reviewed checkout and prepared dataset:
+
+```sh
+PYTHONPATH=src python analysis/qwen_q2_candidate.py data/wm811k-lot17 outputs/q2-protected
+```

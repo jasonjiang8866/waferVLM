@@ -29,6 +29,17 @@ def enabled():
     return os.environ.get("WAFER_VLM_PHASE") == "q2-pilot"
 
 
+def protected():
+    arm = os.environ.get("WAFER_Q2_ARM", "paired")
+    if arm not in ("paired", "protected"):
+        raise ValueError("Unsupported Q2 training arm")
+    return arm == "protected"
+
+
+def profile():
+    return "q2-protected" if protected() else "q2-pair-pilot"
+
+
 def previous_attempt():
     return json.loads((ROOT / "runpod/q2-startup-receipt.json").read_text())
 
@@ -120,8 +131,15 @@ def bootstrap(sha):
     if not re.fullmatch("[a-f0-9]{40}", sha):
         raise ValueError("Invalid reviewed SHA")
     # Transport checkout bytes in the same single-line form as the accepted DINO worker.
-    payload = json.dumps({name: (ROOT / name).read_text() for name in FILES},
-                         sort_keys=True).encode()
+    if protected():
+        from runpod.q2_candidate import CONFIG, packed_orders
+        names = [n for n in FILES if not n.startswith(("analysis/", "docs/evidence/qwen-validation-area/"))]
+        names.extend(["analysis/qwen_q2_candidate.py", str(CONFIG.relative_to(ROOT))])
+        files = {name: (ROOT / name).read_text() for name in names}
+        files["orders.json"] = packed_orders()
+    else:
+        files = {name: (ROOT / name).read_text() for name in FILES}
+    payload = json.dumps(files, sort_keys=True).encode()
     packed = base64.b64encode(lzma.compress(payload)).decode()
     digest = hashlib.sha256(payload).hexdigest()
     program = f"""import base64, hashlib, hmac, json, lzma, os, pathlib, runpy, sys

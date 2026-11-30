@@ -55,10 +55,12 @@ def seal_output(output):
 
 def train(dataset, output, steps=100, seed=17, accumulation=8, rank=8, learning_rate=0.0002,
           revision=MODEL_REVISION, device="cuda", max_length=1024, resume_from=None,
-          lower_learning_rate=False, profile=False, epoch_order=None, record_epoch=False):
+          lower_learning_rate=False, profile=False, epoch_order=None, record_epoch=False, expected_initial_sha256=None):
     import torch
     from transformers import Trainer, TrainerCallback, TrainingArguments, set_seed
 
+    if expected_initial_sha256 is not None and epoch_order is None:
+        raise ValueError("An expected initialization requires an explicit epoch order")
     if min(steps, accumulation, rank, max_length) < 1 or not math.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError("Training parameters must be positive")
     if lower_learning_rate and not resume_from:
@@ -175,6 +177,8 @@ def train(dataset, output, steps=100, seed=17, accumulation=8, rank=8, learning_
         weights = {name: p.detach().cpu().contiguous() for name, p in model.named_parameters() if p.requires_grad}
         diagnostics["initial_trainable_sha256"] = hashlib.sha256(save(weights)).hexdigest()
         del weights
+        if expected_initial_sha256 is not None and diagnostics["initial_trainable_sha256"] != expected_initial_sha256:
+            raise ValueError("Initial trainable weights differ from the frozen control")
         if epoch_order is not None:
             source, target = epoch_order
             lookup = {r["id"]: r for r in train_rows}

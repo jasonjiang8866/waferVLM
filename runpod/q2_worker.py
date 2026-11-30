@@ -19,9 +19,10 @@ def copy_evidence(source, name, result):
 
 
 def work():
+    protected = os.environ.get("WAFER_Q2_ARM") == "protected"
     result = dict(status="rejected", source_sha=os.environ["WAFER_SOURCE_SHA"],
                   controller_sha=os.environ["WAFER_CONTROLLER_SHA"], config_sha256=os.environ["WAFER_CONFIG_SHA"],
-                  profiles=["q2-pair-pilot"])
+                  profiles=["q2-protected" if protected else "q2-pair-pilot"])
     root = Path.cwd()
     output = Path("/workspace/q2-training")
     dataset = Path("/workspace/q2-data")
@@ -30,9 +31,11 @@ def work():
         env = dict(os.environ, WAFERVLM_SOURCE_SHA=result["controller_sha"])
         for name in ("RUNPOD_API_KEY","GH_TOKEN","GITHUB_TOKEN","WAFER_RESULT_TOKEN"):
             env.pop(name, None)
+        training = (["analysis/qwen_q2_candidate.py", str(dataset), str(output), "--packed-orders", "orders.json"]
+                    if protected else ["analysis/qwen_q2_pilot.py", "run", str(dataset), str(output)])
         for phase, args in (("data", ["scripts/prepare_public_data.py", "--trust-pickle", "--cache",
                                       "/workspace/q2-cache", "--output", str(dataset)]),
-                            ("training", ["analysis/qwen_q2_pilot.py", "run", str(dataset), str(output)])):
+                            ("training", training)):
             server.RESULT["phase"] = phase
             with (server.OUT / (phase + ".log")).open("w") as log:
                 subprocess.run([sys.executable, "-u", *args], check=True, cwd=root, env=env,
@@ -46,9 +49,9 @@ def work():
         try:
             for name in ("train.jsonl", "validation.jsonl"):
                 copy_evidence(dataset / name, name, result)
-            for name in ("pairs.json", "comparison.json"):
+            for name in (("candidate-completed.json",) if protected else ("pairs.json", "comparison.json")):
                 copy_evidence(output / name, name, result)
-            for arm in ("control", "matched"):
+            for arm in (("candidate",) if protected else ("control", "matched")):
                 for name in ("train/epoch-order.json", "train/training.json", "train/run.json",
                              "train/adapter/adapter_model.safetensors", "train/adapter/adapter_config.json",
                              "validation/run.json", "validation/metrics.json", "validation/predictions.jsonl"):
