@@ -1,0 +1,29 @@
+{
+  "candidate": {
+    "adjacent_pairs_in_distinct_updates": 37,
+    "changed_update_class_mix": 56,
+    "changed_update_membership": 60,
+    "minimum_unpaired_cross_update_for_pair_allocation": 30,
+    "near_full_changed_position": 0,
+    "near_full_cross_update": 0,
+    "sha256": "d489fa5db647778ea8556c0e4eecdfb32c54413e6d4900a3fcda8865b22f5955",
+    "unpaired_changed_position": 36,
+    "unpaired_cross_update": 30
+  },
+  "control_sha256": "2bcc0565fd923adac91189ae7dfc16a458a307a9864b910a015bc79a8be7b6a2",
+  "maps": 790,
+  "matched": {
+    "adjacent_pairs_in_distinct_updates": 37,
+    "changed_update_class_mix": 92,
+    "changed_update_membership": 94,
+    "minimum_unpaired_cross_update_for_pair_allocation": 30,
+    "near_full_changed_position": 80,
+    "near_full_cross_update": 47,
+    "sha256": "720684f5b4a6575c78ebec835c8fb4f78f4ee35ca25198bee09dfd48edc7e6b2",
+    "unpaired_changed_position": 640,
+    "unpaired_cross_update": 441
+  },
+  "near_full_maps": 90,
+  "unpaired_maps": 716,
+  "updates": 99
+}

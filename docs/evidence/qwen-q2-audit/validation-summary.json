@@ -1,0 +1,129 @@
+{
+  "arms": {
+    "control": {
+      "accuracy": 0.65625,
+      "invalid_rate": 0.0,
+      "macro_f1": 0.6499623689644178
+    },
+    "matched": {
+      "accuracy": 0.51875,
+      "invalid_rate": 0.0,
+      "macro_f1": 0.49495327081132057
+    }
+  },
+  "near_full_and_random": {
+    "near-full": {
+      "control": {
+        "donut": 1,
+        "edge-loc": 4,
+        "loc": 1,
+        "near-full": 11,
+        "random": 3
+      },
+      "historical": {
+        "seed123-step200": {
+          "near-full": 19,
+          "random": 1
+        },
+        "seed123-step250": {
+          "edge-loc": 1,
+          "near-full": 17,
+          "random": 2
+        },
+        "seed17-step200": {
+          "near-full": 20
+        },
+        "seed17-step250": {
+          "near-full": 20
+        },
+        "seed42-step200": {
+          "loc": 1,
+          "near-full": 18,
+          "random": 1
+        },
+        "seed42-step250": {
+          "near-full": 15,
+          "random": 5
+        }
+      },
+      "matched": {
+        "near-full": 1,
+        "random": 19
+      }
+    },
+    "random": {
+      "control": {
+        "donut": 3,
+        "edge-loc": 1,
+        "edge-ring": 1,
+        "random": 15
+      },
+      "historical": {
+        "seed123-step200": {
+          "center": 1,
+          "edge-loc": 1,
+          "near-full": 1,
+          "random": 17
+        },
+        "seed123-step250": {
+          "donut": 1,
+          "edge-loc": 1,
+          "near-full": 1,
+          "random": 17
+        },
+        "seed17-step200": {
+          "near-full": 3,
+          "random": 17
+        },
+        "seed17-step250": {
+          "center": 1,
+          "donut": 1,
+          "edge-loc": 1,
+          "near-full": 3,
+          "random": 14
+        },
+        "seed42-step200": {
+          "near-full": 2,
+          "random": 18
+        },
+        "seed42-step250": {
+          "center": 1,
+          "near-full": 1,
+          "random": 18
+        }
+      },
+      "matched": {
+        "center": 1,
+        "donut": 3,
+        "edge-loc": 4,
+        "random": 11,
+        "scratch": 1
+      }
+    }
+  },
+  "regressed_near_full": {
+    "area_bins": {
+      "4": 10
+    },
+    "area_pct_range": [
+      72.2554,
+      96.0805
+    ],
+    "historical_correct": {
+      "seed123-step200": 10,
+      "seed123-step250": 9,
+      "seed17-step200": 10,
+      "seed17-step250": 10,
+      "seed42-step200": 10,
+      "seed42-step250": 9
+    },
+    "lots": 9,
+    "maps": 10
+  },
+  "transitions": {
+    "both_correct": 73,
+    "both_wrong": 45,
+    "corrected": 10,
+    "regressed": 32
+  }
+}
