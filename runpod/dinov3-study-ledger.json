@@ -484,6 +484,32 @@
           "checked_epoch": 1795928434.2193813
         }
       }
+    },
+    {
+      "run_id": 46456627418,
+      "controller_sha": "766ebd63a07889bf62d59a9af0a1fca5416f4ef4",
+      "conclusion": "failure",
+      "artifact_id": 15397311391,
+      "zip_sha256": "91ec765825bc66791d6f7a79de85766692757bcde0205580fe9da5db73d583d2",
+      "cleanup": {
+        "status": "verified_absent",
+        "run_id": "46456627418",
+        "checks": 12,
+        "persistent_volumes_created": false,
+        "checked_epoch": 1796054519.6387334
+      },
+      "independent": {
+        "run_id": 46457167866,
+        "artifact_id": 15396013737,
+        "zip_sha256": "c6451ed58d7c0d81aa4ba9a0d2ad0a9a01d0d5880f02292fea4d6fa26f01a47a",
+        "cleanup": {
+          "status": "verified_absent",
+          "run_id": "46456627418",
+          "checks": 12,
+          "persistent_volumes_created": false,
+          "checked_epoch": 1796054660.7112167
+        }
+      }
     }
   ]
 }
