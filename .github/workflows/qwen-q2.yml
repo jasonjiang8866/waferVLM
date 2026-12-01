@@ -3,8 +3,13 @@ run-name: Qwen Q2 ${{ inputs.confirm_paid && 'paid' || 'preflight' }} [${{ input
 on:
   workflow_dispatch:
     inputs:
+      arm:
+        description: 'Paired pilot or one protected-order candidate against archived arms'
+        type: choice
+        options: [paired, protected]
+        default: paired
       confirm_paid:
-        description: 'Use at most US$5 and 100 minutes of the existing Qwen campaign for this pilot'
+        description: 'Authorize the selected arm within shared US$5 (paired: 100 min; protected: 130 min cumulative, 55 min this run)'
         type: boolean
         default: false
         required: true
@@ -49,6 +54,7 @@ jobs:
     timeout-minutes: 115
     env:
       WAFER_VLM_PHASE: q2-pilot
+      WAFER_Q2_ARM: ${{ inputs.arm }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -68,11 +74,11 @@ jobs:
         id: marker
         if: inputs.confirm_paid && github.run_attempt == 1
         with:
-          name: qwen-q2-pair-pilot-paid-v1
+          name: ${{ inputs.arm == 'protected' && 'qwen-q2-protected-paid-v1' || 'qwen-q2-pair-pilot-paid-v1' }}
           path: q2-intent.txt
           if-no-files-found: error
           retention-days: 90
-      - name: Run paired training and verify retrieved predictions
+      - name: Run selected training and verify retrieved predictions
         if: inputs.confirm_paid
         env:
           RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}

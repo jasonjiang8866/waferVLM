@@ -63,6 +63,14 @@ cat "$PAGE"
         self.assertEqual(calls.count("-X POST"), 1)
         self.assertIn(f"branch=test-branch -f head_sha={SHA}", calls)
 
+    def test_protected_arm_requires_explicit_selection(self):
+        self.page.write_text(json.dumps({"workflow_run_id": 17, "html_url": URL}))
+        result = self.invoke("submit", "main", SHA, "--protected", "--paid")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads((self.receipt / "request.json").read_text())
+        self.assertEqual(payload["inputs"]["arm"], "protected")
+        self.assertIs(payload["inputs"]["confirm_paid"], True)
+
     def test_paid_development_ref_fails_before_network_access(self):
         self.assertNotEqual(self.invoke("submit", "test-branch", SHA, "--paid").returncode, 0)
         self.assertFalse(self.calls.exists())

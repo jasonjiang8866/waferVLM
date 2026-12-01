@@ -59,7 +59,7 @@ def pair_epoch(control, pairs):
     return [slots[i] if i in slots else next(rest) for i in range(len(control))]
 
 
-def summarize(dataset, root):
+def score_arms(dataset, prediction_files):
     digest = json.loads(DATA.read_text())["dataset"]["manifest_sha256"]["validation"]
     reference = verified_rows(dataset / "validation.jsonl", digest)
     with (FIT.parent / "validation.csv").open() as f:
@@ -67,8 +67,8 @@ def summarize(dataset, root):
     if len(q2) != 9 or not q2 <= reference.keys():
         raise ValueError("Frozen Q2 validation subset mismatch")
     scores, calls = {}, {}
-    for arm in ("control", "matched"):
-        pred = read_jsonl(root / arm / "validation/predictions.jsonl")
+    for arm, path in prediction_files.items():
+        pred = read_jsonl(path)
         if [r["id"] for r in pred] != list(reference):
             raise ValueError("Incomplete or reordered validation predictions")
         for r in pred:
@@ -83,6 +83,12 @@ def summarize(dataset, root):
                            loc_recall=m["per_class"]["loc"]["recall"], false_loc=sum(false.values()),
                            false_loc_by_class=false, accuracy=m["accuracy"], macro_f1=m["macro_f1"],
                            invalid_rate=m["invalid_rate"])
+    return scores, calls, q2
+
+
+def summarize(dataset, root):
+    paths = {arm: root / arm / "validation/predictions.jsonl" for arm in ("control", "matched")}
+    scores, calls, q2 = score_arms(dataset, paths)
     return dict(arms=scores, delta_matched_minus_control={k: scores["matched"][k] - scores["control"][k]
                 for k in ("q2_loc_hits", "loc_recall", "false_loc", "macro_f1", "accuracy", "invalid_rate")},
                 q2_paired=[dict(id=k, control=calls["control"][k], matched=calls["matched"][k]) for k in sorted(q2)])
