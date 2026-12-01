@@ -63,6 +63,13 @@ jobs:
       - name: Check size worker and acceptance contract
         if: startsWith(inputs.phase, 'size')
         run: uv run --frozen python -m unittest discover -s runpod/study_tests -p test_dino_size17.py -v
+      - name: Check the optional holdout archive recipient before allocation
+        if: inputs.phase == 'size-holdout' && vars.DINO_HOLDOUT_RECIPIENT_CERT != ''
+        env:
+          RECIPIENT_CERT: ${{ vars.DINO_HOLDOUT_RECIPIENT_CERT }}
+        run: |
+          printf '%s\n' "$RECIPIENT_CERT" > "$RUNNER_TEMP/holdout-cert.pem"
+          bash scripts/seal_dino_size_holdout.sh "$RUNNER_TEMP/holdout-cert.pem" /dev/null "$RUNNER_TEMP/holdout-probe.cms"
       - name: Stage the pinned Base files on the runner before paid allocation
         if: startsWith(inputs.phase, 'size')
         env:
@@ -103,6 +110,31 @@ jobs:
         env:
           RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
         run: uv run --frozen python -m runpod.dinov3_study_controller cleanup
+      - name: Encrypt the accepted size holdout archive for private CPU replay
+        id: seal_holdout
+        if: >-
+          ${{ !cancelled() && inputs.phase == 'size-holdout' && vars.DINO_HOLDOUT_RECIPIENT_CERT != '' &&
+          hashFiles('dinov3-study-results/acceptance.json') != '' }}
+        working-directory: dinov3-study-results
+        run: |
+          python - <<'PYTHON'
+          import hashlib, json
+          from pathlib import Path
+          receipt = json.loads(Path('acceptance.json').read_text())
+          with open('experiment.tar.gz', 'rb') as archive:
+              digest = hashlib.file_digest(archive, 'sha256').hexdigest()
+          if (receipt['phase'], receipt['status'], receipt['holdout_predictions'], receipt['archive_sha256']) != (
+                  'size-holdout', 'accepted', 1776, digest):
+              raise SystemExit('Expected the accepted twelve-endpoint archive')
+          PYTHON
+          bash ../scripts/seal_dino_size_holdout.sh "$RUNNER_TEMP/holdout-cert.pem" experiment.tar.gz "$RUNNER_TEMP/holdout.cms"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && steps.seal_holdout.outcome == 'success' }}
+        with:
+          name: dinov3-size-holdout-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/holdout.cms
+          retention-days: 90
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

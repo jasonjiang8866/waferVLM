@@ -1,4 +1,6 @@
 import os
+import subprocess
+import tarfile
 import threading
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
@@ -6,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from analysis.dinov3_size_private import replay
 from runpod import dinov3_size_holdout as study
 from runpod import dinov3_worker as worker
 from runpod.dinov3_controller import upload_weights
@@ -58,6 +61,25 @@ class SizeHoldoutTests(unittest.TestCase):
                     server.shutdown()
                     thread.join()
 
+    def test_encryption_round_trip_and_invalid_recipient(self):
+        script = study.ROOT / 'scripts/seal_dino_size_holdout.sh'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+                            '-subj', '/CN=fixture', '-keyout', 'key.pem', '-out', 'cert.pem'],
+                           cwd=root, check=True, capture_output=True)
+            original = b'private fixture\x00\xff' * 100
+            (root / 'input').write_bytes(original)
+            def encrypt(cert, output):
+                return subprocess.run(['bash', script, cert, 'input', output], cwd=root, capture_output=True)
+            encrypt('cert.pem', 'encrypted').check_returncode()
+            self.assertNotIn(original, (root / 'encrypted').read_bytes())
+            decrypted = subprocess.check_output(['openssl', 'cms', '-decrypt', '-binary', '-inform', 'DER',
+                                                 '-in', 'encrypted', '-recip', 'cert.pem', '-inkey', 'key.pem'], cwd=root)
+            self.assertEqual(decrypted, original)
+            self.assertNotEqual(encrypt('input', 'invalid').returncode, 0)
+            self.assertEqual(list(root.glob('invalid*')), [])
+
     def test_all_twelve_paired_scores_and_wrong_endpoint(self):
         reference = reference_for('holdout')
         launch = dict(phase='size-holdout', gpu=study.GPU, controller_sha='a'*40, image='test',
@@ -76,7 +98,10 @@ class SizeHoldoutTests(unittest.TestCase):
                                      prediction=pred, response=pred, truncated=False, seconds=.1,
                                      forward_seconds=.05, probabilities=[float(k == pred) for k in LABELS]))
                 write_jsonl(folder/'predictions.jsonl', rows)
-                write_json(folder/'metrics.json', dict(metrics(rows), batch_size=8))
+                score = dict(metrics(rows), batch_size=8)
+                if index > 0:  # Historical exports had no CUDA peak measurement.
+                    score['peak_allocated_bytes'] = 1234
+                write_json(folder/'metrics.json', score)
                 meta = dict(study.identity(name, launch['controller_sha'], launch['image']), pid=1+index)
                 write_json(folder/'run.json', meta)
                 seal_output(folder)
@@ -87,6 +112,29 @@ class SizeHoldoutTests(unittest.TestCase):
                     self.assertEqual(pair['delta']['macro_f1'], 1)
                     self.assertEqual(pair['base_only'],148)
                     self.assertEqual(pair['paired_lot_percentile_95']['accuracy'], [1, 1])
+            with tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory) / 'experiment.tar.gz'
+                with tarfile.open(archive, 'w:gz') as tar:
+                    tar.add(root, arcname='results')
+                receipt = dict(report, archive_sha256=sha256_file(archive))
+                diagnostics = replay(archive, launch, receipt)
+                self.assertEqual(diagnostics['holdout_predictions'], 1776)
+                expected_loc = [r['id'] for r in reference if r['label'] == 'loc']
+                for pair in diagnostics['loc'].values():
+                    self.assertEqual(pair, dict(rescued_by_base=expected_loc, regressed_on_base=[],
+                                                both_wrong=[], both_correct=[]))
+                models = diagnostics['models']
+                first = next(iter(study.frozen()['endpoints']))
+                self.assertIsNone(models[first]['peak_allocated_bytes'])
+                self.assertEqual(models[name]['peak_allocated_bytes'], 1234)
+                self.assertEqual(models['seed17-base-lora']['per_class']['loc']['recall'], 1)
+                self.assertEqual(models['seed17-small-lora']['confusion_matrix']['loc']['near-full'], len(expected_loc))
+                self.assertAlmostEqual(models[name]['batch_forward_seconds'], 148 * .05)
+                self.assertAlmostEqual(models[name]['batch_end_to_end_seconds'], 148 * .1)
+                with self.assertRaisesRegex(ValueError, 'Archive differs'):
+                    replay(archive, launch, dict(receipt, archive_sha256='0' * 64))
+                with self.assertRaisesRegex(ValueError, 'CPU replay differs'):
+                    replay(archive, launch, dict(receipt, maps=147))
             write_json(folder/'run.json', dict(meta, selected_sha256='0'*64))
             seal_output(folder)
             with self.assertRaisesRegex(ValueError, 'endpoint or process'):
