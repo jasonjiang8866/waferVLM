@@ -1,0 +1,130 @@
+{
+  "by_class": {
+    "center": {
+      "hits": {
+        "candidate": 6,
+        "control": 8,
+        "matched": 4
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 3,
+        "candidate": 1,
+        "matched": 1
+      }
+    },
+    "donut": {
+      "hits": {
+        "candidate": 15,
+        "control": 17,
+        "matched": 16
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 1,
+        "candidate": 2,
+        "matched": 0
+      }
+    },
+    "edge-loc": {
+      "hits": {
+        "candidate": 16,
+        "control": 16,
+        "matched": 11
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 0,
+        "candidate": 2,
+        "matched": 6
+      }
+    },
+    "edge-ring": {
+      "hits": {
+        "candidate": 20,
+        "control": 19,
+        "matched": 18
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 0,
+        "candidate": 0,
+        "matched": 1
+      }
+    },
+    "loc": {
+      "hits": {
+        "candidate": 5,
+        "control": 7,
+        "matched": 10
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 1,
+        "candidate": 2,
+        "matched": 1
+      }
+    },
+    "near-full": {
+      "hits": {
+        "candidate": 1,
+        "control": 11,
+        "matched": 1
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 9,
+        "candidate": 1,
+        "matched": 1
+      }
+    },
+    "random": {
+      "hits": {
+        "candidate": 12,
+        "control": 15,
+        "matched": 11
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 5,
+        "candidate": 3,
+        "matched": 1
+      }
+    },
+    "scratch": {
+      "hits": {
+        "candidate": 5,
+        "control": 12,
+        "matched": 12
+      },
+      "maps": 20,
+      "regressions": {
+        "both": 2,
+        "candidate": 5,
+        "matched": 0
+      }
+    }
+  },
+  "q2_loc_historical_calls": {
+    "center": 17,
+    "donut": 3,
+    "edge-loc": 7,
+    "loc": 14,
+    "random": 1,
+    "scratch": 12
+  },
+  "q2_loc_historical_correct": {
+    "0": 3,
+    "1": 2,
+    "2": 2,
+    "4": 2
+  },
+  "shared_historical_correct": {
+    "0": 1,
+    "3": 2,
+    "4": 3,
+    "6": 15
+  },
+  "shared_regression_lots": 19,
+  "shared_regressions": 21
+}

@@ -43,7 +43,7 @@ All 18 passes and 2,880 predictions were independently verified. Repeats ran acr
 
 These are **recorded checkpoint-250 validation predictions**, including a mistake. [Inspect the full prompt, sample IDs, original predictions and reproduction steps](docs/showcase/checkpoint-250/README.md).
 
-A separate seed-17 pilot compared two training orders over one epoch. Area matching raised correct calls on nine target `loc` maps from 1 to 5. False `loc` calls rose from 8 to 23 on the other classes, and overall macro-F1 fell from 0.6500 to 0.4950. [Paired validation results](docs/qwen-q2-pilot.md#seed-17-results)
+On the same 160 development maps, a one-epoch seed-17 pilot compared three training orders. Area matching raised correct calls on nine target `loc` maps from 1 to 5, while macro-F1 fell from 0.6500 to 0.4950. Keeping every `near-full` training map in its original position gave 1/9 target hits, 1/20 `near-full` hits and 0.4591 macro-F1. This candidate missed two of three quality gates. [Original paired pilot](docs/qwen-q2-pilot.md#seed-17-results) · [Protected-order result and per-map comparison](docs/qwen-q2-order-audit.md#protected-order-gpu-result)
 
 ## Eight defect-pattern labels
 

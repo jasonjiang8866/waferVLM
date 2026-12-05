@@ -137,3 +137,23 @@ class ProtectedCandidateScoring(unittest.TestCase):
                 train.assert_called_once()
                 evaluate.assert_called_once_with(root / "dataset", root / "out/candidate/validation",
                                                  split="validation", adapter=model / "adapter")
+
+
+class ProtectedOutcomeReplay(unittest.TestCase):
+    def test_rebuilds_published_tables_and_known_paired_regressions(self):
+        import csv
+        from tempfile import TemporaryDirectory
+        from qwen_q2_protected_results import EVIDENCE, write_report
+
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            write_report(output)
+            for name in ("paired-validation.csv", "summary.json"):
+                self.assertEqual((output / name).read_bytes(), (EVIDENCE / name).read_bytes())
+            with (output / "paired-validation.csv").open(newline="") as f:
+                rows = list(csv.DictReader(f))
+        self.assertEqual(len({r["id"] for r in rows}), 160)
+        self.assertEqual(Counter(r["regression_from_control"] for r in rows),
+                         {"both": 21, "matched": 11, "candidate": 16, "none": 112})
+        q2 = [r for r in rows if r["q2_loc"] == "True"]
+        self.assertEqual(Counter(r["candidate"] for r in q2), {"edge-loc": 7, "loc": 1, "donut": 1})

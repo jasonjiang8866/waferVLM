@@ -1,0 +1,160 @@
+{
+  "acceptance": {
+    "adapter_sha256": "eae24f510ae064378965273d0558751baec318e3a5160d5e0564d54557e743e0",
+    "allocated_gpu": "NVIDIA GeForce RTX 5090",
+    "arms": {
+      "candidate": {
+        "accuracy": 0.5,
+        "false_loc": 3,
+        "false_loc_by_class": {
+          "center": 2,
+          "donut": 0,
+          "edge-loc": 0,
+          "edge-ring": 0,
+          "near-full": 0,
+          "random": 0,
+          "scratch": 1
+        },
+        "invalid_rate": 0.0,
+        "loc_recall": 0.25,
+        "macro_f1": 0.4591473341473341,
+        "near_full_hits": 1,
+        "q2_loc_hits": 1,
+        "q2_loc_maps": 9,
+        "random_hits": 12
+      },
+      "control": {
+        "accuracy": 0.65625,
+        "false_loc": 8,
+        "false_loc_by_class": {
+          "center": 4,
+          "donut": 1,
+          "edge-loc": 1,
+          "edge-ring": 0,
+          "near-full": 1,
+          "random": 0,
+          "scratch": 1
+        },
+        "invalid_rate": 0.0,
+        "loc_recall": 0.35,
+        "macro_f1": 0.6499623689644178,
+        "near_full_hits": 11,
+        "q2_loc_hits": 1,
+        "q2_loc_maps": 9,
+        "random_hits": 15
+      },
+      "matched": {
+        "accuracy": 0.51875,
+        "false_loc": 23,
+        "false_loc_by_class": {
+          "center": 9,
+          "donut": 2,
+          "edge-loc": 4,
+          "edge-ring": 0,
+          "near-full": 0,
+          "random": 0,
+          "scratch": 8
+        },
+        "invalid_rate": 0.0,
+        "loc_recall": 0.5,
+        "macro_f1": 0.49495327081132057,
+        "near_full_hits": 1,
+        "q2_loc_hits": 5,
+        "q2_loc_maps": 9,
+        "random_hits": 11
+      }
+    },
+    "meets_pilot_criteria": false,
+    "near_full_at_least_control": false,
+    "observed_driver": "595.112.07",
+    "observed_gpu": "NVIDIA GeForce RTX 5090",
+    "order_sha256": "d489fa5db647778ea8556c0e4eecdfb32c54413e6d4900a3fcda8865b22f5955",
+    "quality_gates": {
+      "false_loc_within_control": true,
+      "macro_f1_at_least_control": false,
+      "q2_loc_improved": false
+    },
+    "retains_matched_q2_hits": false,
+    "same_gpu_and_driver_as_control": false
+  },
+  "allocation": {
+    "data_center": "EUR-NO-1",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "id": "clt7doynumlhcc",
+    "observed_hourly_usd": 1.39
+  },
+  "archive": {
+    "sha256": "aba6dc7f3e1be19f6bd6e81bb04e60ad3c5e4881e7778861ef474452e57ff7c7",
+    "size": 20288812
+  },
+  "artifacts": {
+    "independent": {
+      "digest": "sha256:d5dde46f470d0f084a0a0a9010a719b41be426286a2eeeaaee9ed7b1bc8b28cf",
+      "id": 15534308617,
+      "run": 46733789738,
+      "size": 303
+    },
+    "primary": {
+      "digest": "sha256:2a717032d0a8db1212e193c7538e55da53ec30eaab3e4d32bb0c40cfa4b4d4ec",
+      "id": 15534732616,
+      "run": 46728192488,
+      "size": 20301742
+    }
+  },
+  "independent_cleanup": {
+    "checked_epoch": 1796155585.3324943,
+    "consecutive_absent_checks": 3,
+    "cost": "unverified_no_local_intent",
+    "creation_confirmed": false,
+    "name": "wafer-20261107-usd20-q2pilot-46728192488",
+    "status": "verified_absent"
+  },
+  "launch": {
+    "config_sha256": "f4fc96ecec30fd46ddc831f5428934b06fc18016aaf9d9d6a13670294a8bac64",
+    "controller_sha": "b9115cdf3762b90c5fb20174c12887ba449cbca4",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "gpu_hourly_usd": 1.39,
+    "image": "ghcr.io/jasonjiang8866/wafervlm@sha256:a6d31b4f12c2c3ee64c59d08b1e67c89e9bbf9b46cbdb4179417f1d1efa3fa79",
+    "ledger": {
+      "attempts": [
+        44990448161,
+        46126542132
+      ],
+      "seconds": 51815.067037391666,
+      "usd": 12.507224715586785
+    },
+    "phase": "q2-protected",
+    "source_sha": "11d2e5f088b350dd9391864dbe2869417fff5af7"
+  },
+  "predictions_sha256": "fe4be1de7cfa1c85c1761f7a78d064e2e5feb638cf5ca2812097d0391f203c5a",
+  "primary_cleanup": {
+    "checked_epoch": 1796155536.7981997,
+    "consecutive_absent_checks": 3,
+    "cost_basis": "conservative_intent_to_absence_estimate_not_invoice",
+    "creation_confirmed": true,
+    "elapsed_billing_bound_s": 1695.083244562149,
+    "estimated_total_seconds": 53510.150281953815,
+    "estimated_total_usd": 13.16591926607785,
+    "name": "wafer-20261107-usd20-q2pilot-46728192488",
+    "persistent_volumes_created": false,
+    "status": "verified_absent",
+    "within_budget": true,
+    "within_runtime": true
+  },
+  "training": {
+    "end_step": 99,
+    "executed_steps": 99,
+    "frozen_parameters_verified": true,
+    "gradient_checks": 99,
+    "initial_trainable_sha256": "908420aa564383d5d7dab9afa14986c5fb2b0281d8368a55d80cd5ccd78bc05b",
+    "nonzero_gradient_checks": 99,
+    "start_step": 0
+  },
+  "usage_estimate": {
+    "candidate_minutes": 28.25138740936915,
+    "candidate_usd": 0.6586945504910648,
+    "q2_cumulative_minutes": 100.60583803256361,
+    "q2_cumulative_usd": 1.7427192660778505
+  },
+  "validation_sha256": "3243e450163721eecac5ce5f4667f9a93599674337fed46e5e40ddeb940ab54f"
+}
