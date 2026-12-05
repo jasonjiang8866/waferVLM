@@ -106,7 +106,9 @@ def evaluate_one(name, dataset, output):
     restore_weights(model, path)
     reference = reference_for('holdout')
     remaining = float(os.environ['DINO_DEADLINE']) - time.time() - 90
+    torch.cuda.reset_peak_memory_stats()
     rows, score = predict(model, dataset, reference, 'cuda', batch_size=8, deadline=time.monotonic() + remaining)
+    score['peak_allocated_bytes'] = torch.cuda.max_memory_allocated()
     verify_predictions(rows, reference)
     output.mkdir(parents=True, exist_ok=False)
     write_jsonl(output / 'predictions.jsonl', rows)
@@ -140,6 +142,10 @@ def verify(root, launch):
         rows = read_jsonl(folder / 'predictions.jsonl')
         scores[name] = verify_predictions(rows, ref)
         recorded = json.loads((folder / 'metrics.json').read_text())
+        if 'peak_allocated_bytes' in recorded:
+            peak = recorded['peak_allocated_bytes']
+            if type(peak) != int or peak <= 0:
+                raise ValueError('Invalid inference peak allocation')
         if any(recorded[k] != v for k, v in scores[name].items()) or recorded['batch_size'] != 8:
             raise ValueError('Holdout scores differ from predictions')
         predictions[name], digests[name] = rows, hashes['predictions.jsonl']
