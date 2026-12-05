@@ -7,6 +7,11 @@ on:
       - src/wafervlm/core.py
       - src/wafervlm/acquisition.py
       - scripts/prepare_public_data.py
+      - scripts/reserve_holdout.py
+      - scripts/reserve_dino_replication.py
+      - docs/evidence/dinov3-independent-lots-v1/**
+      - docs/evidence/final-holdout-v1/manifest.jsonl
+      - configs/dinov3-size-holdout.json
       - .github/workflows/data.yml
       - uv.lock
 permissions:
@@ -32,6 +37,11 @@ jobs:
           uv run --frozen python scripts/prepare_public_data.py --trust-pickle --output data/wm811k-lot17
           uv run --frozen wafervlm audit --dataset data/wm811k-lot17
           diff -u docs/evidence/wm811k-lot17.json data/wm811k-lot17/acquisition.json
+      - name: Reproduce the independent DINO lot reservation before inference
+        run: |
+          uv run --frozen python -m scripts.reserve_dino_replication --trust-pickle \
+            --source data/source/LSWMD.pkl --dataset data/wm811k-lot17 --output data/dino-independent
+          diff -r docs/evidence/dinov3-independent-lots-v1 data/dino-independent
       - name: Preserve provenance and manifests (no raw pickle or images)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
