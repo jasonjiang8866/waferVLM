@@ -32,7 +32,7 @@ Both arms completed 99 updates on the same RTX 4090 and produced a prediction fo
 
 Four target maps switched to the correct label and none switched away. Two had been called scratch, one donut and one edge-loc. Across the full validation set, 10 errors were corrected and 32 previously correct calls became errors. Among true scratch maps, false loc calls rose from 1 to 8. Among true center maps, they rose from 4 to 9. The pilot failed its prespecified criterion for repeating the matched order with more seeds. This comparison covers one seed on development data. [All nine paired calls and metrics](evidence/qwen-q2-pilot/comparison.json)
 
-The [paired error and training-order audit](qwen-q2-order-audit.md) traces the near-full regressions to individual wafer maps and replays a more tightly controlled candidate order on CPU.
+The [paired error and training-order audit](qwen-q2-order-audit.md) traces the near-full regressions to individual wafer maps and reports the GPU result for the third order, which kept all 90 near-full training maps in their original positions.
 
 Recompute the table using the checked-in predictions and the existing frozen validation manifest from the repository root.
 
