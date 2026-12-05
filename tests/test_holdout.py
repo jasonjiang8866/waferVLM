@@ -21,3 +21,18 @@ class HoldoutTests(unittest.TestCase):
         self.assertEqual(report['render_collisions_skipped'],1)
         self.assertFalse(report['all_eight_classes_available'])
         self.assertEqual((selected,report),reserve.select_holdout(records,dev,digest))
+
+    def test_prior_holdout_excludes_its_connected_lots_and_rendered_images(self):
+        def row(identity, lot, digest):
+            return dict(id=identity, lot=lot, label='loc', map_sha256=digest)
+        first = row('old', 'A', 'old-map')
+        records = [first, row('copy', 'B', 'old-map'), row('sibling', 'B', 'sibling-map'),
+                   row('render-copy', 'C', 'other-raw'), row('fresh', 'D', 'fresh-map')]
+        prior = [dict(first, lot_group='A', image_sha256='old-png')]
+        def image(r):
+            return 'old-png' if r['id'] == 'render-copy' else r['id']
+        selected, report = reserve.select_holdout(records, [], image, prior=prior, salt='replication')
+        self.assertEqual([r['id'] for r in selected], ['fresh'])
+        self.assertEqual(report['render_collisions_skipped'], 1)
+        with self.assertRaisesRegex(ValueError, 'lot-group'):
+            reserve.select_holdout(records, [], image, prior=[dict(prior[0], lot_group='B')])

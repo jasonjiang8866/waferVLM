@@ -50,6 +50,8 @@ The Base transfer uses 1 MiB authenticated chunks after this observation. A 404 
 
 ## Frozen Small/Base comparison on the published holdout
 
+A [separate replication cohort](dinov3-independent-lots.md) reserves fresh lots for scoring after this comparison.
+
 The [twelve selected weights](../configs/dinov3-size-holdout.json) cover seeds 17, 42 and 123, both backbone sizes, and both linear and Q/V LoRA adaptation. Use the paired 4090 Small and Base fits from the seed-17 pilot. For seeds 42 and 123, pair the original Small 4090 fits with the Base 4090 confirmation fits. The runner checks the three original archive hashes, the source of each export and all twelve selected tensor hashes before allocation.
 
 The manual `size-holdout` phase runs each frozen model once in a fresh process on the same RTX 4090 using CUDA BF16 and batch size eight. It reads the existing 148 maps from 143 lot groups and emits 1,776 predictions. Epoch, threshold and label order are fixed before scoring. The primary comparison is Base minus Small macro-F1 within each LoRA seed. Report the three signed differences, including ties and regressions. The corresponding linear comparison and accuracy differences are secondary. Intervals use 10,000 paired lot-group bootstrap resamples, seed 20261110, eight fixed classes and zero F1 for undefined classes.
