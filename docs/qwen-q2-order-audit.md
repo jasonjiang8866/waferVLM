@@ -47,6 +47,8 @@ The protected order completed 99 seed-17 optimizer updates on an RTX 5090 with 9
 
 Q2 denotes the second training-defined defect-area bin. The protected arm met the false-`loc` limit (at most 8). It missed the other two prespecified gates, which required more target hits and macro-F1 at least equal to the unrounded control score. Even the single correct Q2 map differed between protected and control. The pilot ends at seed 17. [Raw protected predictions](evidence/qwen-q2-protected/predictions.jsonl) · [All three calls for each map](evidence/qwen-q2-protected/paired-validation.csv)
 
+The candidate took 28.25 minutes from allocation intent to confirmed absence, with an estimated cost of US$0.659 including disk. Cumulative Q2 usage reached 100.61 of 130 minutes and an estimated US$1.743 of US$5. Primary and independent cleanup each recorded three consecutive absence checks. [GPU run](https://github.com/jasonjiang8866/waferVLM/actions/runs/46728192488) · [Independent cleanup](https://github.com/jasonjiang8866/waferVLM/actions/runs/46733789738)
+
 ### Which maps regressed?
 
 Of the 105 maps the control classified correctly, 21 regressed under both orders, 11 under matched alone and 16 under protected alone. Each row below counts only maps that the control got right. [Class counts and historical checkpoint comparison](evidence/qwen-q2-protected/summary.json)
@@ -64,13 +66,22 @@ Of the 105 maps the control classified correctly, 21 regressed under both orders
 
 The 21 shared regressions span 19 lots. Fifteen were correctly classified by **all six** archived checkpoints (seeds 17, 42 and 123 at steps 200 and 250). Each paired order called 19 of 20 true `near-full` maps `random`, with 18 such errors on the same maps. The five protected-only `scratch` regressions all became `edge-loc`. These are paired observations on the same images. [Per-map calls](evidence/qwen-q2-protected/paired-validation.csv) · [Individual historical checkpoint calls](evidence/qwen-q2-audit/paired-validation.csv)
 
-### Next Qwen diagnostic
+### Do defect position and shape distinguish the Q2 classes?
 
 The nine Q2 `loc` maps show a different pattern. Three were missed by all six historical checkpoints and none was right at all six. The protected arm called seven of the nine `edge-loc`. Across the six historical checkpoints, the most frequent wrong calls were `center` (17) and `scratch` (12), followed by `edge-loc` (7). The 54 calls share nine maps and six checkpoints. [Q2 counts](evidence/qwen-q2-protected/summary.json)
 
-The next CPU comparison should test whether defect position and shape distinguish `loc` from these three competing classes at similar defect area. Measure wafer-normalized defect-centroid radius and elongation on the training images first, freeze the comparison, then inspect the nine development cases with same-bin examples. Keep the 148 reserved-lot maps outside this analysis. Further seeds of the protected order have low priority given the failed gates.
+A CPU diagnostic compared `loc`, `center`, `edge-loc` and `scratch` within the frozen Q2 area bin. On 110 training maps it fitted a median prototype per class. Each development map was assigned to the closest prototype by summed absolute distance, with each feature scaled by its training interquartile range. The area-only rule used the yellow fraction of the wafer. The spatial rule added (1) distance from the defect centroid to the wafer centroid, divided by the area-equivalent wafer radius, and (2) elongation, the difference between the two eigenvalues of the defect pixel covariance divided by their sum. Both features use all failed pixels, including disconnected ones. The four-way diagnostic scores 22 maps from 22 lots. [Training counts and frozen prototypes](evidence/qwen-q2-protected/geometry-fit.json) · [All 22 measurements and predictions](evidence/qwen-q2-protected/geometry-validation.csv)
 
-The candidate took 28.25 minutes from allocation intent to confirmed absence, with an estimated cost of US$0.659 including disk. Cumulative Q2 usage reached 100.61 of 130 minutes and an estimated US$1.743 of US$5. Primary and independent cleanup each recorded three consecutive absence checks. [GPU run](https://github.com/jasonjiang8866/waferVLM/actions/runs/46728192488) · [Independent cleanup](https://github.com/jasonjiang8866/waferVLM/actions/runs/46733789738)
+| Within Q2, four-way comparison | Area alone | Area + position + elongation |
+| --- | ---: | ---: |
+| Correct overall / 22 | 5 | 8 |
+| Center correct / 1 | 0 | 1 |
+| Edge-loc correct / 8 | 1 | 2 |
+| Loc correct / 9 | 1 | 3 |
+| Scratch correct / 4 | 3 | 2 |
+| False loc calls / 13 other maps | 0 | 4 |
+
+Two additional `loc` hits came with four additional false `loc` calls. On this small subset, position and elongation alone offer limited separation. The four-way diagnostic has a different set of possible labels from the eight-way VLM. Its performance does not justify a change to the VLM decision rule or another paid run of the protected order. All measurements use the public training and development splits.
 
 ## Reproduce on CPU
 
@@ -83,11 +94,12 @@ uv run --frozen python analysis/qwen_q2_protected_results.py /tmp/qwen-protected
 uv run --frozen python -m unittest discover -s analysis -p test_qwen_q2.py -v
 ```
 
-With the [prepared public lot17 dataset](../scripts/prepare_public_data.py), regenerate the plate and verify every training label against the source manifest.
+With the [prepared public lot17 dataset](../scripts/prepare_public_data.py), regenerate the plate, check the training labels and replay the spatial diagnostic.
 
 ```sh
 uv run --frozen python analysis/qwen_q2_errors.py /tmp/qwen-audit --dataset data/wm811k-lot17
 uv run --frozen python analysis/qwen_q2_order.py /tmp/qwen-audit --train-manifest data/wm811k-lot17/train.jsonl
+uv run --frozen python analysis/qwen_q2_geometry.py data/wm811k-lot17 /tmp/qwen-protected
 ```
 
 ### Original dispatch protocol
