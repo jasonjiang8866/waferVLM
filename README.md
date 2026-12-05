@@ -81,7 +81,9 @@ Reloading on the 4090 changed two labels and gained one correct map. The indepen
 
 ## Does a larger DINOv3 improve wafer classification?
 
-On 160 development maps, **ViT-B/16 LoRA beat ViT-S/16 LoRA in all three seeds**. Base classified **144, 143 and 144** maps correctly at seeds 17, 42 and 123, compared with **140, 139 and 138** for Small. Paired macro-F1 gains were **+0.0272, +0.0259 and +0.0411**. All models selected their epoch on this development split. The 148-map unseen-lot results below cover Small only. [Three-seed results, loc misses and per-map predictions](docs/showcase/dinov3-size-confirmation/README.md).
+On 160 development maps, **ViT-B/16 LoRA beat ViT-S/16 LoRA in all three seeds**. Base classified **144, 143 and 144** maps correctly at seeds 17, 42 and 123, compared with **140, 139 and 138** for Small. Paired macro-F1 gains were **+0.0272, +0.0259 and +0.0411**. All models selected their epoch on this development split. [Three-seed results, loc misses and per-map predictions](docs/showcase/dinov3-size-confirmation/README.md).
+
+On the published 148-map holdout, Base LoRA gained **+0.0479, +0.0100 and +0.0588 macro-F1** over Small for seeds 17, 42 and 123. All three 95% paired lot-bootstrap intervals include zero. [Six comparisons, intervals and compute cost](docs/dinov3-size-comparison.md#paired-results-on-the-published-holdout).
 
 ## DINOv3 across training seeds
 
@@ -273,7 +275,7 @@ Individual stages are available through `wafervlm evaluate`, `train` and `compar
 
 ## RunPod
 
-**DINOv3 has a separate US$10 / 500-minute authorization.** Through the three-seed size comparison, estimated cumulative lifecycle usage is **US$2.2790 / 134.10 minutes**. The latest four Base exports used **US$0.2606 / 17.39 minutes** and were accepted by offline replay. [Run and independent cleanup](docs/showcase/dinov3-size-confirmation/README.md#evidence-and-scope).
+**DINOv3 has a separate US$10 / 500-minute authorization.** Through the frozen size holdout, estimated cumulative lifecycle usage is **US$2.5223 / 150.34 minutes**. The four development Base exports used **US$0.2606 / 17.39 minutes** and were accepted by offline replay. [Run and independent cleanup](docs/showcase/dinov3-size-confirmation/README.md#evidence-and-scope).
 
 See [runpod/README.md](runpod/README.md) for the extended US$30 /1,100-minute total experiment authorization, per-GPU price caps, pinned published image, data verification and cleanup design. `RUNPOD_API_KEY` stays in the Actions controller; neither the training code nor the worker receives it. Host filtering uses `minCudaVersion=12.8`, never an exact 12.8 requirement. The Broker remains GET-only; the separate waferVLM controller implements the paid lifecycle. Merging code does not launch compute: the GPU workflow requires a manual dispatch, exact main SHA and an unused authorization marker. The lower-LR continuation completed step 200 and its temporary Pod deletion was independently verified. Results and full recovery files are preserved in the [checkpoint-200 Release](https://github.com/jasonjiang8866/waferVLM/releases/tag/checkpoint-200-v1). After both diagnostics and the completed 200→300 continuation, conservative cumulative usage is **US$5.903039 / 491.911 minutes** within **US$30 / 1,100 minutes**. The continuation Pod is verified absent by primary and independent cleanup. See the [continuation cost and cleanup evidence](docs/continuation-300-results.md#cleanup-and-cost-ledger). The consumed authorization marker remains guarded; publishing results does not launch compute.
 
