@@ -18,12 +18,18 @@ CLASSES = ("center", "edge-loc", "loc", "scratch")
 FEATURES = ("area", "radius", "elongation")
 
 
-def features(image, low, high):
+def pixel_masks(image):
     pixels = np.asarray(image)
+    if pixels.ndim != 3 or pixels.shape[2] != 3:
+        raise ValueError("Expected an RGB wafer map")
     failed = (pixels == (255, 220, 0)).all(axis=2)
     wafer = failed | (pixels == (0, 90, 180)).all(axis=2)
     if (wafer | (pixels == 0).all(axis=2)).sum() != wafer.size or not wafer.any():
         raise ValueError("Unexpected wafer palette or empty map")
+    return failed, wafer
+
+
+def geometry_from_masks(failed, wafer, low, high):
     area = Fraction(int(failed.sum()), int(wafer.sum()))
     if not low < area <= high:
         return None
@@ -37,6 +43,10 @@ def features(image, low, high):
     return dict(area=float(area), radius=float(radius), elongation=float(elongation))
 
 
+def features(image, low, high):
+    return geometry_from_masks(*pixel_masks(image), low, high)
+
+
 def measure(dataset, manifest, digest, cuts):
     rows = []
     for r in verified_rows(dataset / manifest, digest).values():
@@ -47,15 +57,15 @@ def measure(dataset, manifest, digest, cuts):
     return rows
 
 
-def fit(train):
+def fit(train, fields=FEATURES):
     centers = {}
     for label in CLASSES:
         group = [r for r in train if r["label"] == label]
         if not group:
             raise ValueError(f"Empty training group for {label}")
-        centers[label] = {f: float(np.median([r[f] for r in group])) for f in FEATURES}
+        centers[label] = {f: float(np.median([r[f] for r in group])) for f in fields}
     scales = {}
-    for f in FEATURES:
+    for f in fields:
         lo, hi = np.percentile([r[f] for r in train], (25, 75))
         if hi == lo:
             raise ValueError(f"Zero training IQR for {f}")

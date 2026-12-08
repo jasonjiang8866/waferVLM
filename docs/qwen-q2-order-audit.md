@@ -83,6 +83,8 @@ A CPU diagnostic compared `loc`, `center`, `edge-loc` and `scratch` within the f
 
 Two additional `loc` hits came with four additional false `loc` calls. On this small subset, position and elongation alone offer limited separation. The four-way diagnostic has a different set of possible labels from the eight-way VLM. Its performance does not justify a change to the VLM decision rule or another paid run of the protected order. All measurements use the public training and development splits.
 
+The CPU follow-up measures connected components and compares all eight prototype variants by leaving out one training lot at a time. [Component ablations and per-map results](qwen-q2-components.md)
+
 ## Reproduce on CPU
 
 The control CSV projects the frozen train manifest to ID and label in the exact observed control order. The order replay verifies the serialized control and original matched permutations against the archived digests, including the final six-map update. The validation replay checks prediction hashes and identities. The test recovers each wafer tile from the committed plate and compares it with the frozen PNG hash in display order. [Observed control IDs and labels](evidence/qwen-q2-audit/control-order.csv) · [Original run and artifact digests](evidence/qwen-q2-pilot/receipt.json)

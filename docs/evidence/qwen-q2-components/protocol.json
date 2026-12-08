@@ -1,0 +1,124 @@
+{
+  "arms": {
+    "add_component_count": [
+      "area",
+      "radius",
+      "elongation",
+      "component_count"
+    ],
+    "add_component_dispersion": [
+      "area",
+      "radius",
+      "elongation",
+      "component_dispersion"
+    ],
+    "add_largest_compactness": [
+      "area",
+      "radius",
+      "elongation",
+      "largest_compactness"
+    ],
+    "add_largest_share": [
+      "area",
+      "radius",
+      "elongation",
+      "largest_share"
+    ],
+    "area_and_components": [
+      "area",
+      "largest_share",
+      "component_count",
+      "largest_compactness",
+      "component_dispersion"
+    ],
+    "area_and_geometry": [
+      "area",
+      "radius",
+      "elongation"
+    ],
+    "area_only": [
+      "area"
+    ],
+    "geometry_and_components": [
+      "area",
+      "radius",
+      "elongation",
+      "largest_share",
+      "component_count",
+      "largest_compactness",
+      "component_dispersion"
+    ]
+  },
+  "classes": [
+    "center",
+    "edge-loc",
+    "loc",
+    "scratch"
+  ],
+  "connectivity": 8,
+  "development_comparison": {
+    "manifest_sha256": "3243e450163721eecac5ce5f4667f9a93599674337fed46e5e40ddeb940ab54f",
+    "training_fit": {
+      "class_medians": {
+        "center": {
+          "area": 0.16168746555312422,
+          "component_count": 56.0,
+          "component_dispersion": 0.7231137844887239,
+          "elongation": 0.11035836776791214,
+          "largest_compactness": 0.15884563007840968,
+          "largest_share": 0.18581620482844285,
+          "radius": 0.07695008323300861
+        },
+        "edge-loc": {
+          "area": 0.16896656196208334,
+          "component_count": 54.0,
+          "component_dispersion": 0.7565093562582486,
+          "elongation": 0.20411824551754376,
+          "largest_compactness": 0.15685764690091175,
+          "largest_share": 0.2807210468883494,
+          "radius": 0.17026426305301867
+        },
+        "loc": {
+          "area": 0.16527483209614705,
+          "component_count": 49.0,
+          "component_dispersion": 0.7084296415465339,
+          "elongation": 0.17955156767199906,
+          "largest_compactness": 0.13012513949780208,
+          "largest_share": 0.24475337521721696,
+          "radius": 0.1312537579851114
+        },
+        "scratch": {
+          "area": 0.15868244981986618,
+          "component_count": 47.0,
+          "component_dispersion": 0.7306557750971909,
+          "elongation": 0.1554793123773489,
+          "largest_compactness": 0.0934048982801003,
+          "largest_share": 0.25569653029518385,
+          "radius": 0.11428107399044855
+        }
+      },
+      "pooled_iqr": {
+        "area": 0.04519071476340383,
+        "component_count": 17.75,
+        "component_dispersion": 0.06949269034709793,
+        "elongation": 0.11765571828468815,
+        "largest_compactness": 0.11406243291358127,
+        "largest_share": 0.20500349503559234,
+        "radius": 0.10595578677307484
+      }
+    }
+  },
+  "grouping": "leave one training lot out",
+  "q2_cut_fractions": [
+    "6319/51152",
+    "10583/51592"
+  ],
+  "train_manifest_sha256": "6e0a80abff694c4f2581fa897edf3b3d778b292e4c45b7aea40200a01805149f",
+  "training_counts": {
+    "center": 16,
+    "edge-loc": 32,
+    "loc": 37,
+    "scratch": 25
+  },
+  "training_lots": 107
+}

@@ -1,0 +1,9 @@
+split,arm,maps,lots,correct,macro_f1,loc_hits,loc_maps,false_loc,non_loc_maps,gained_hit,lost_hit,added_false_loc,removed_false_loc
+train_oof,area_only,110,107,33,0.2268670185336852,3,37,4,73,1,4,3,10
+train_oof,area_and_geometry,110,107,40,0.3533661302571343,6,37,11,73,0,0,0,0
+train_oof,add_largest_share,110,107,35,0.29772507594587133,4,37,10,73,0,2,2,3
+train_oof,add_component_count,110,107,47,0.4223025736850622,8,37,9,73,2,0,5,7
+train_oof,add_largest_compactness,110,107,49,0.44309976986173794,7,37,11,73,4,3,8,8
+train_oof,add_component_dispersion,110,107,45,0.3976165791917752,14,37,18,73,9,1,12,5
+train_oof,area_and_components,110,107,33,0.30754847988890543,8,37,21,73,5,3,16,6
+train_oof,geometry_and_components,110,107,43,0.390265365647369,10,37,15,73,5,1,10,6
