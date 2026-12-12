@@ -26,13 +26,13 @@ def manifest():
     return read_jsonl(MANIFEST)
 
 
-def render(cache, dataset):
+def render(cache, dataset, *, rows=None):
     from wafervlm.acquisition import acquire
     from wafervlm.data import render_map, scalar
     import pandas as pd
     frame = pd.read_pickle(acquire(cache))
     dataset.mkdir(parents=True, exist_ok=False)
-    for row in manifest():
+    for row in (manifest() if rows is None else rows):
         raw = frame.iloc[row['source_row']]
         arr = np.asarray(raw.waferMap).astype(np.uint8)
         if (hashlib.sha256(str(arr.shape).encode()+arr.tobytes()).hexdigest() != row['map_sha256']
@@ -92,8 +92,9 @@ def evaluate_one(name, dataset, adapters, output):
         prompt=PROMPT, peak_allocated_bytes=torch.cuda.max_memory_allocated()))
 
 
-def bootstrap(reference, first, second):
+def bootstrap(reference, first, second, *, f1_labels=LABELS):
     # Group multiplicities are shared by both endpoints in every resample.
+    columns = [LABELS.index(label) for label in f1_labels]
     groups, group_idx = np.unique([r['lot_group'] for r in reference], return_inverse=True)
     rng = np.random.default_rng(20261110)
     weights = rng.multinomial(len(groups), np.full(len(groups), 1/len(groups)), size=10000)
@@ -106,7 +107,7 @@ def bootstrap(reference, first, second):
         tp = cm.diagonal(axis1=1,axis2=2)
         denom = cm.sum(axis=2) + cm.sum(axis=1)[:, :len(LABELS)]
         f1 = np.divide(2*tp, denom, out=np.zeros_like(tp,dtype=float), where=denom!=0)
-        return np.column_stack((tp.sum(axis=1)/cm.sum(axis=(1,2)), f1.mean(axis=1)))
+        return np.column_stack((tp.sum(axis=1)/cm.sum(axis=(1,2)), f1[:, columns].mean(axis=1)))
     delta = scores(second)-scores(first)
     intervals = np.percentile(delta, [2.5,97.5], axis=0)
     return dict(zip(('accuracy','macro_f1'), intervals.T.tolist()))

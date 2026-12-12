@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dinov3-study-results'
 AUTH = 'wafervlm-dinov3-study-v1'
 BASE = f'https://api.github.com/repos/{REPOSITORY}'
-SIZE_PHASES = ('size17', 'size-confirmation', 'size-holdout')
+SIZE_EVALUATIONS = ('size-holdout', 'size-replication')
+SIZE_PHASES = ('size17', 'size-confirmation', *SIZE_EVALUATIONS)
 GPU_CAPS = {'NVIDIA GeForce RTX 4090': .89, 'NVIDIA GeForce RTX 5090': 1.39}
 DISK_GB = 60
 DISK_RATE = DISK_GB * .10 / (28 * 24)
@@ -144,7 +145,7 @@ def overlay(phase):
     if phase in SIZE_PHASES:
         files = ['runpod/dinov3_study.py','configs/dinov3-confirmation.json',*SIZE_RUNTIME]
         worker = 'runpod.dinov3_size_worker'
-        if phase == 'size-holdout':
+        if phase in SIZE_EVALUATIONS:
             files += ['runpod/dinov3_size_holdout.py', 'configs/dinov3-size-holdout.json', 'runpod/vlm_holdout.py']
     elif phase == 'holdout':
         files += ['docs/evidence/dinov3-six-endpoints.json','runpod/vlm_holdout.py',
@@ -222,9 +223,10 @@ def preflight(api):
         if phase == 'size-confirmation':
             from runpod.dinov3_size_confirmation import stage_baselines
             pin['small_comparators'] = stage_baselines()
-        if phase == 'size-holdout':
-            from runpod.dinov3_size_holdout import FREEZE, staged_files
-            staged_files()
+        if phase in SIZE_EVALUATIONS:
+            from runpod.dinov3_size_holdout import FREEZE, cohort, staged_files
+            staged_files(phase)
+            pin['manifest_sha256'] = cohort(phase)[1]
             pin['freeze_sha256'] = hashlib.sha256(FREEZE.read_bytes()).hexdigest()
         if os.environ.get('DINO_GPU_CHOICE') != GPU:
             raise ValueError('Size comparison requires explicit RTX 4090')
@@ -403,9 +405,9 @@ def launch(api):
                 from runpod.dinov3_size17 import base_files
                 stage('deliver_pinned_base')
                 files = base_files()
-                if phase == 'size-holdout':
+                if phase in SIZE_EVALUATIONS:
                     from runpod.dinov3_size_holdout import staged_files
-                    files.update(staged_files())
+                    files.update(staged_files(phase))
                 upload_weights(url,token,files,result,record_progress=save,base_transfer=True)
                 delivered.add('base')
             desired=result.get('input_request')
@@ -426,7 +428,7 @@ def launch(api):
                     worker=json.loads((root/'worker.json').read_text())
                     if any(worker.get(k)!=spec[k] for k in ('controller_sha','image_source_sha','image','plan_sha256','overlay_sha256')):
                         raise ValueError('Worker provenance differs from launch')
-                    if phase == 'size-holdout':
+                    if phase in SIZE_EVALUATIONS:
                         from runpod.dinov3_size_holdout import verify as verify_holdout
                         if worker.get('phase') != phase or worker.get('status') != 'completed':
                             raise ValueError('Incomplete size holdout worker')

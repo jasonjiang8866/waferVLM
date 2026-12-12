@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 
 from runpod.confirmation_verify import unpack
-from runpod.dinov3_size_holdout import frozen, verify
+from runpod.dinov3_size_holdout import REPLICATION, frozen, verify
 from wafervlm.core import read_jsonl, sha256_file
 
 
@@ -23,6 +23,8 @@ def replay(archive, launch, acceptance):
             folder = root / 'holdout' / name
             score = json.loads((folder / 'metrics.json').read_text())
             rows = read_jsonl(folder / 'predictions.jsonl')
+            if launch['phase'] == REPLICATION:
+                score['per_class']['near-full']['recall'] = None
             models[name] = dict(
                 confusion_matrix=score['confusion_matrix'], per_class=score['per_class'],
                 batch_end_to_end_seconds=sum(r['seconds'] for r in rows),

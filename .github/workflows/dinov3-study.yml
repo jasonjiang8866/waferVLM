@@ -12,10 +12,14 @@ on:
         type: string
         required: true
       phase:
-        description: 'Holdout requires six weight hashes already committed'
+        description: 'Choose size-replication for the 350 independent maps'
         type: choice
-        options: [validation, holdout, size17, size-confirmation, size-holdout]
+        options: [validation, holdout, size17, size-confirmation, size-holdout, size-replication]
         default: validation
+      replication_certificate:
+        description: 'Public RSA certificate for size-replication only (base64 DER)'
+        type: string
+        required: false
       gpu:
         description: 'auto checks 4090 first, then approved 5090; CUDA >=12.8'
         type: choice
@@ -70,13 +74,20 @@ jobs:
         run: |
           printf '%s\n' "$RECIPIENT_CERT" > "$RUNNER_TEMP/holdout-cert.pem"
           bash scripts/seal_dino_size_holdout.sh "$RUNNER_TEMP/holdout-cert.pem" /dev/null "$RUNNER_TEMP/holdout-probe.cms"
+      - name: Require an encryption recipient for the independent cohort before allocation
+        if: inputs.phase == 'size-replication'
+        env:
+          PUBLIC_CERT: ${{ inputs.replication_certificate }}
+        run: |
+          printf '%s' "$PUBLIC_CERT" | base64 --decode | openssl x509 -inform DER -out "$RUNNER_TEMP/holdout-cert.pem"
+          bash scripts/seal_dino_size_holdout.sh "$RUNNER_TEMP/holdout-cert.pem" /dev/null "$RUNNER_TEMP/holdout-probe.cms"
       - name: Stage the pinned Base files on the runner before paid allocation
         if: startsWith(inputs.phase, 'size')
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: uv run --frozen --with huggingface-hub==1.33.0 python -m runpod.dinov3_size17 stage
       - name: Verify the twelve selected tensors before any paid allocation
-        if: inputs.phase == 'size-holdout'
+        if: inputs.phase == 'size-holdout' || inputs.phase == 'size-replication'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -113,18 +124,21 @@ jobs:
       - name: Encrypt the accepted size holdout archive for private CPU replay
         id: seal_holdout
         if: >-
-          ${{ !cancelled() && inputs.phase == 'size-holdout' && vars.DINO_HOLDOUT_RECIPIENT_CERT != '' &&
+          ${{ !cancelled() && (inputs.phase == 'size-replication' ||
+          (inputs.phase == 'size-holdout' && vars.DINO_HOLDOUT_RECIPIENT_CERT != '')) &&
           hashFiles('dinov3-study-results/acceptance.json') != '' }}
         working-directory: dinov3-study-results
         run: |
           python - <<'PYTHON'
-          import hashlib, json
+          import hashlib, json, os
           from pathlib import Path
           receipt = json.loads(Path('acceptance.json').read_text())
           with open('experiment.tar.gz', 'rb') as archive:
               digest = hashlib.file_digest(archive, 'sha256').hexdigest()
+          phase = os.environ['DINO_PHASE']
+          count = {'size-replication': 4200, 'size-holdout': 1776}[phase]
           if (receipt['phase'], receipt['status'], receipt['holdout_predictions'], receipt['archive_sha256']) != (
-                  'size-holdout', 'accepted', 1776, digest):
+                  phase, 'accepted', count, digest):
               raise SystemExit('Expected the accepted twelve-endpoint archive')
           PYTHON
           bash ../scripts/seal_dino_size_holdout.sh "$RUNNER_TEMP/holdout-cert.pem" experiment.tar.gz "$RUNNER_TEMP/holdout.cms"
@@ -141,6 +155,6 @@ jobs:
           name: dinov3-study-${{ inputs.phase }}-${{ github.run_id }}
           path: |
             dinov3-study-results/
-            ${{ inputs.phase == 'size-holdout' && '!dinov3-study-results/experiment.tar.gz' || '' }}
+            ${{ (inputs.phase == 'size-holdout' || inputs.phase == 'size-replication') && '!dinov3-study-results/experiment.tar.gz' || '' }}
           retention-days: 90
           if-no-files-found: warn
