@@ -25,3 +25,9 @@ Use the [same twelve selected tensors](../configs/dinov3-size-holdout.json), pre
 - **Localized defects.** Partition all 50 true `loc` maps into both correct, Base only, Small only, and both wrong for every seed and method. Keep IDs, predictions and probabilities in the private diagnostics. Use the full cohort for the primary result, including seeds with ties or regressions.
 
 Generalization here concerns fresh lots from the same public source. Eight-class replication requires additional independent lots containing `near-full`.
+
+## Running and checking the comparison
+
+Choose `size-replication` and the explicit RTX 4090 on the DINOv3 study workflow. Supply the reviewed main SHA and a public certificate generated for the recipient. Use `openssl x509 -in recipient.pem -outform DER | openssl base64 -A` for the certificate field. The runner tests encryption before allocation. Only the recipient needs the private key.
+
+The runner checks the 12 training exports and the independent manifest before creating a Pod. The 4,200-row archive is encrypted for [local replay](dinov3-private-holdout-replay.md). The accepted comparison uses seven-class macro-F1. The worker's raw metrics retain the original eight-output calculation for integrity checks.

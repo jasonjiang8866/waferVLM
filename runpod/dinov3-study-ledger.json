@@ -510,6 +510,37 @@
           "checked_epoch": 1796054660.7112167
         }
       }
+    },
+    {
+      "run_id": 46458846859,
+      "artifact_id": 15399491469,
+      "zip_sha256": "601ee9b1081b3b6830495343b89638a4e58e1c9e95574998f1eda5daa126e1a0",
+      "cleanup": {
+        "status": "verified_absent",
+        "run_id": "46458846859",
+        "checks": 3,
+        "persistent_volumes_created": false,
+        "checked_epoch": 1796056161.8249521,
+        "elapsed_billing_bound_s": 974.3135476112366,
+        "estimated_usd": 0.24328841263268675,
+        "cumulative_estimated_usd": 2.5223181099136194,
+        "cumulative_runtime_bound_s": 9020.123576641083,
+        "within_cap": true
+      },
+      "controller_sha": "d1394248c2b9643a7619e00ef039df80e4e55ac9",
+      "conclusion": "success",
+      "independent": {
+        "run_id": 46462482175,
+        "artifact_id": 15398193152,
+        "zip_sha256": "3f00539a4d3ca57badff19a0825ef6452d9b66580e9fe5ab660be9bd0b4ce26b",
+        "cleanup": {
+          "status": "verified_absent",
+          "run_id": "46458846859",
+          "checks": 12,
+          "persistent_volumes_created": false,
+          "checked_epoch": 1796056296.057269
+        }
+      }
     }
   ]
 }

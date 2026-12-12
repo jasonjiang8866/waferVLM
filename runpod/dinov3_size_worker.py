@@ -44,11 +44,12 @@ def work():
         w.write('small-weights.json',w.embedded_weights())
         base = BACKBONES['base']
         w.WEIGHTS = dict(files_sha256={'config.json':base.config_sha256,'model.safetensors':base.weights_sha256})
-        holdout = record['phase'] == 'size-holdout'
+        holdout = record['phase'] in ('size-holdout', 'size-replication')
         if holdout:
             from runpod.dinov3_size_holdout import FREEZE, INPUTS, frozen, input_hashes
-            from runpod.vlm_holdout import MANIFEST
-            w.WEIGHTS['files_sha256'].update(input_hashes())
+            from runpod.dinov3_size_holdout import cohort
+            manifest_path, _ = cohort(record['phase'])
+            w.WEIGHTS['files_sha256'].update(input_hashes(record['phase']))
             if w.digest(FREEZE) != os.environ['DINO_FROZEN_SHA256']:
                 raise ValueError('Unreviewed size holdout freeze')
         w.STATE.update(phase='await-base',received=[])
@@ -64,9 +65,9 @@ def work():
                 subprocess.run([sys.executable,*args],cwd=w.ROOT,env=environment,stdout=stream,
                                stderr=subprocess.STDOUT,timeout=remaining,check=True)
         if holdout:
-            MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(INPUTS / 'manifest.jsonl', MANIFEST)
-            run('data', ['-m', 'runpod.vlm_holdout', 'render', '/workspace/dino-source', str(w.DATASET)])
+            manifest_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(INPUTS / 'manifest.jsonl', manifest_path)
+            run('data', ['-m', 'runpod.dinov3_size_holdout', 'render', '/workspace/dino-source', str(w.DATASET)])
             for name in frozen()['endpoints']:
                 run(name, ['-m', 'runpod.dinov3_size_holdout', 'one', name, str(w.DATASET),
                            str(w.OUT / 'holdout' / name)])
@@ -92,9 +93,9 @@ def main():
     w.TOKEN = os.environ.pop('DINO_RESULT_TOKEN')
     w.WEIGHTS = json.loads(os.environ.pop('DINO_WEIGHTS'))
     handler = BaseUpload
-    if os.environ['DINO_PHASE'] == 'size-holdout':
+    if os.environ['DINO_PHASE'] in ('size-holdout', 'size-replication'):
         from runpod.dinov3_size_holdout import input_hashes
-        HoldoutUpload.weight_limits = {**BaseUpload.weight_limits, **dict.fromkeys(input_hashes(), 2 * 1024**2)}
+        HoldoutUpload.weight_limits = {**BaseUpload.weight_limits, **dict.fromkeys(input_hashes(os.environ['DINO_PHASE']), 2 * 1024**2)}
         handler = HoldoutUpload
     server = ThreadingHTTPServer(('0.0.0.0',8888),handler)
     threading.Thread(target=work,daemon=True).start()
