@@ -137,3 +137,58 @@ class ProtectedCandidateScoring(unittest.TestCase):
                 train.assert_called_once()
                 evaluate.assert_called_once_with(root / "dataset", root / "out/candidate/validation",
                                                  split="validation", adapter=model / "adapter")
+
+
+class ProtectedOutcomeReplay(unittest.TestCase):
+    def test_rebuilds_published_tables_and_known_paired_regressions(self):
+        import csv
+        from tempfile import TemporaryDirectory
+        from qwen_q2_protected_results import EVIDENCE, write_report
+
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            write_report(output)
+            for name in ("paired-validation.csv", "summary.json"):
+                self.assertEqual((output / name).read_bytes(), (EVIDENCE / name).read_bytes())
+            with (output / "paired-validation.csv").open(newline="") as f:
+                rows = list(csv.DictReader(f))
+        self.assertEqual(len({r["id"] for r in rows}), 160)
+        self.assertEqual(Counter(r["regression_from_control"] for r in rows),
+                         {"both": 21, "matched": 11, "candidate": 16, "none": 112})
+        q2 = [r for r in rows if r["q2_loc"] == "True"]
+        self.assertEqual(Counter(r["candidate"] for r in q2), {"edge-loc": 7, "loc": 1, "donut": 1})
+
+
+class Q2Geometry(unittest.TestCase):
+    def test_position_and_elongation_on_known_pixels(self):
+        from fractions import Fraction
+        import numpy as np
+        from qwen_q2_geometry import features
+
+        image = np.full((7, 7, 3), (0, 90, 180), dtype=np.uint8)
+        image[3, 1:6] = (255, 220, 0)
+        area = Fraction(5, 49)
+        self.assertIsNone(features(image, area, Fraction(1)))
+        centered = features(image, Fraction(0), area)
+        self.assertAlmostEqual(centered["radius"], 0)
+        self.assertAlmostEqual(centered["elongation"], 1)
+        shifted = features(np.roll(image, 2, axis=0), Fraction(0), area)
+        self.assertAlmostEqual(shifted["radius"], 2 / (49 / np.pi) ** 0.5)
+        self.assertAlmostEqual(shifted["elongation"], centered["elongation"])
+
+    def test_committed_fit_replays_calls_on_frozen_subset(self):
+        import csv
+        from qwen_q2_geometry import CLASSES, FEATURES, FIT, predict
+        from qwen_q2_protected_results import EVIDENCE
+
+        report = json.loads((EVIDENCE / "geometry-fit.json").read_text())
+        with (FIT.parent / "validation.csv").open(newline="") as f:
+            expected = {r["id"] for r in csv.DictReader(f) if r["label"] in CLASSES and r["bin"] == "2"}
+        with (EVIDENCE / "geometry-validation.csv").open(newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 22)
+        self.assertSetEqual({r["id"] for r in rows}, expected)
+        for row in rows:
+            measured = {f: float(row[f]) for f in FEATURES}
+            for name, fields in (("area_only", ("area",)), ("area_and_geometry", FEATURES)):
+                self.assertEqual(row[name], predict(report["model"], measured, fields))

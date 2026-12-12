@@ -1,0 +1,65 @@
+{
+  "model": {
+    "class_medians": {
+      "center": {
+        "area": 0.16168746555312422,
+        "elongation": 0.11035836776791222,
+        "radius": 0.07695008323300861
+      },
+      "edge-loc": {
+        "area": 0.16896656196208334,
+        "elongation": 0.2041182455175442,
+        "radius": 0.17026426305301867
+      },
+      "loc": {
+        "area": 0.16527483209614705,
+        "elongation": 0.17955156767199887,
+        "radius": 0.1312537579851114
+      },
+      "scratch": {
+        "area": 0.15868244981986618,
+        "elongation": 0.15547931237734894,
+        "radius": 0.11428107399044855
+      }
+    },
+    "pooled_iqr": {
+      "area": 0.04519071476340383,
+      "elongation": 0.11765571828468757,
+      "radius": 0.10595578677307484
+    }
+  },
+  "q2_cut_fractions": [
+    "6319/51152",
+    "10583/51592"
+  ],
+  "train_manifest_sha256": "6e0a80abff694c4f2581fa897edf3b3d778b292e4c45b7aea40200a01805149f",
+  "training_counts": {
+    "center": 16,
+    "edge-loc": 32,
+    "loc": 37,
+    "scratch": 25
+  },
+  "validation": {
+    "center": {
+      "area_and_geometry": 1,
+      "area_only": 0,
+      "maps": 1
+    },
+    "edge-loc": {
+      "area_and_geometry": 2,
+      "area_only": 1,
+      "maps": 8
+    },
+    "loc": {
+      "area_and_geometry": 3,
+      "area_only": 1,
+      "maps": 9
+    },
+    "scratch": {
+      "area_and_geometry": 2,
+      "area_only": 3,
+      "maps": 4
+    }
+  },
+  "validation_manifest_sha256": "3243e450163721eecac5ce5f4667f9a93599674337fed46e5e40ddeb940ab54f"
+}
