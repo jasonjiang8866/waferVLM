@@ -94,7 +94,6 @@ def evaluate_one(name, dataset, adapters, output):
 
 def bootstrap(reference, first, second, *, f1_labels=LABELS):
     # Group multiplicities are shared by both endpoints in every resample.
-    columns = [LABELS.index(label) for label in f1_labels]
     groups, group_idx = np.unique([r['lot_group'] for r in reference], return_inverse=True)
     rng = np.random.default_rng(20261110)
     weights = rng.multinomial(len(groups), np.full(len(groups), 1/len(groups)), size=10000)
@@ -107,7 +106,10 @@ def bootstrap(reference, first, second, *, f1_labels=LABELS):
         tp = cm.diagonal(axis1=1,axis2=2)
         denom = cm.sum(axis=2) + cm.sum(axis=1)[:, :len(LABELS)]
         f1 = np.divide(2*tp, denom, out=np.zeros_like(tp,dtype=float), where=denom!=0)
-        return np.column_stack((tp.sum(axis=1)/cm.sum(axis=(1,2)), f1[:, columns].mean(axis=1)))
+        # Preserve the original reduction order for published eight-class intervals.
+        if f1_labels != LABELS:
+            f1 = f1[:, [LABELS.index(label) for label in f1_labels]]
+        return np.column_stack((tp.sum(axis=1)/cm.sum(axis=(1,2)), f1.mean(axis=1)))
     delta = scores(second)-scores(first)
     intervals = np.percentile(delta, [2.5,97.5], axis=0)
     return dict(zip(('accuracy','macro_f1'), intervals.T.tolist()))
