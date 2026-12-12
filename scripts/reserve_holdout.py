@@ -6,24 +6,30 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from wafervlm.acquisition import PICKLE_SHA256
 from wafervlm.core import LABELS, audit_dataset, sha256_file, write_json, write_jsonl
 from wafervlm.data import group_records, quarantine_conflicts, render_map, scalar
 
 
-def select_holdout(records, development, image_digest, cap=20):
+def select_holdout(records, development, image_digest, cap=20, *, prior=(), salt='final-holdout-v1'):
     retained, quarantined = quarantine_conflicts(records)
     unique, groups = group_records(retained)
     used_groups = {groups[r['lot']] for r in development}
-    used_maps = {r['map_sha256'] for r in development}
-    used_images = {r['image_sha256'] for r in development}
+    prior_groups = {groups[r['lot']] for r in prior}
+    if any(r['lot_group'] != groups[r['lot']] for r in prior):
+        raise ValueError('Prior lot-group identity changed')
+    excluded_groups = used_groups | prior_groups
+    excluded = [*development, *prior]
+    used_maps = {r['map_sha256'] for r in excluded}
+    used_images = {r['image_sha256'] for r in excluded}
     selected = []; selected_images = set(); collisions = 0
     available = Counter()
     candidates = []
     for r in unique:
-        if groups[r['lot']] not in used_groups and r['map_sha256'] not in used_maps:
+        if groups[r['lot']] not in excluded_groups and r['map_sha256'] not in used_maps:
             candidates.append(r); available[r['label']] += 1
     # Fixed salted identity order; no predictions, confidence or difficulty scores.
-    candidates.sort(key=lambda r: hashlib.sha256(('final-holdout-v1:'+r['id']).encode()).hexdigest())
+    candidates.sort(key=lambda r: hashlib.sha256((salt+':'+r['id']).encode()).hexdigest())
     counts = Counter()
     for r in candidates:
         if counts[r['label']] >= cap:
@@ -44,20 +50,11 @@ def select_holdout(records, development, image_digest, cap=20):
     }
 
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--source',required=True);p.add_argument('--dataset',required=True)
-    p.add_argument('--output',required=True);p.add_argument('--trust-pickle',action='store_true')
-    a=p.parse_args()
-    if not a.trust_pickle:p.error('Trusted hash-pinned pickle requires explicit opt-in')
-    from wafervlm.acquisition import PICKLE_SHA256
+def source_records(source):
     import numpy as np
     import pandas as pd
-    source=Path(a.source); data=Path(a.dataset);out=Path(a.output)
-    if sha256_file(source)!=PICKLE_SHA256:raise ValueError('Source mismatch')
-    expected=json.loads((Path(__file__).resolve().parents[1]/'docs/evidence/wm811k-lot17.json').read_text())
-    if sha256_file(data/'dataset.json')!=expected['dataset_sha256']:raise ValueError('Development dataset mismatch')
-    development=[r for rows in audit_dataset(data).values() for r in rows]
+    if sha256_file(source) != PICKLE_SHA256:
+        raise ValueError('Source mismatch')
     records=[];arrays={}
     df=pd.read_pickle(source)
     for index,row in enumerate(df.itertuples(index=False)):
@@ -74,6 +71,20 @@ def main():
     def image_digest(row):
         buf=io.BytesIO();render_map(arrays[row['map_sha256']]).save(buf,format='PNG')
         return hashlib.sha256(buf.getvalue()).hexdigest()
+    return records, image_digest
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--source',required=True);p.add_argument('--dataset',required=True)
+    p.add_argument('--output',required=True);p.add_argument('--trust-pickle',action='store_true')
+    a=p.parse_args()
+    if not a.trust_pickle:p.error('Trusted hash-pinned pickle requires explicit opt-in')
+    source=Path(a.source); data=Path(a.dataset);out=Path(a.output)
+    expected=json.loads((Path(__file__).resolve().parents[1]/'docs/evidence/wm811k-lot17.json').read_text())
+    if sha256_file(data/'dataset.json')!=expected['dataset_sha256']:raise ValueError('Development dataset mismatch')
+    development=[r for rows in audit_dataset(data).values() for r in rows]
+    records, image_digest = source_records(source)
     selected,report=select_holdout(records,development,image_digest)
     out.mkdir(parents=True,exist_ok=False)
     write_jsonl(out/'manifest.jsonl',selected)
