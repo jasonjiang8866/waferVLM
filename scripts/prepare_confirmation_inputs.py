@@ -24,6 +24,24 @@ RELEASES = {
 }
 
 
+def download_release(step, destination):
+    """Download the reviewed release anonymously and publish only a verified ZIP."""
+    spec = RELEASES[step]
+    url = (f"https://github.com/jasonjiang8866/waferVLM/releases/download/"
+           f"{spec['tag']}/wafervlm-run-{spec['run']}.zip")
+    destination = Path(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        partial = Path(tmp) / 'release.zip'
+        with urllib.request.urlopen(url, timeout=60) as source, partial.open('xb') as target:
+            while chunk := source.read(1024 * 1024):
+                if target.tell() + len(chunk) > 200_000_000:
+                    raise ValueError('Released ZIP exceeds size cap')
+                target.write(chunk)
+        if sha256_file(partial) != spec['zip_sha']:
+            raise ValueError('Released ZIP checksum mismatch')
+        partial.replace(destination)
+
+
 def prepare(archive, output, step):
     spec = RELEASES[step]
     if sha256_file(archive) != spec['zip_sha']:
@@ -76,14 +94,12 @@ def main():
         parser.error('Provide both archive paths or --download')
     args.output.mkdir(parents=True, exist_ok=False)
     evidence=[]
-    for step, spec in RELEASES.items():
+    for step in RELEASES:
         archive=getattr(args,f'step{step}_archive')
         with tempfile.TemporaryDirectory() as tmp:
             if args.download:
                 archive=Path(tmp)/'release.zip'
-                url=f"https://github.com/jasonjiang8866/waferVLM/releases/download/{spec['tag']}/wafervlm-run-{spec['run']}.zip"
-                with urllib.request.urlopen(url,timeout=60) as source, archive.open('wb') as target:
-                    shutil.copyfileobj(source,target)
+                download_release(step, archive)
             evidence.append(prepare(archive,args.output/f'seed17-step{step}',step))
     write_json(args.output/'released-inputs.json',evidence)
     print(json.dumps(evidence,indent=2))

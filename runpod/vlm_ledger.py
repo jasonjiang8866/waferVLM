@@ -29,6 +29,15 @@ DINO_MARKER = 'runpod-authorization-wafervlm-dinov3-seed17-v1'
 
 def artifact_bytes(artifact_id, expected_sha, limit):
     """Retry transient GET failures only; corrupt or unauthorized data fails closed."""
+    directory = os.environ.get('WAFER_VLM_CI_ARCHIVES')
+    if directory and type(artifact_id) is int:
+        cached = Path(directory) / f'{artifact_id}.zip'
+        if cached.exists():
+            with cached.open('rb') as stream:
+                data = stream.read(limit + 1)
+            if len(data) > limit or hashlib.sha256(data).hexdigest() != expected_sha:
+                raise RuntimeError('CI archive size or SHA256 mismatch')
+            return data
     for attempt in range(3):
         try:
             return _artifact_bytes_once(artifact_id, expected_sha, limit)

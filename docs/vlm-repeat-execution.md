@@ -76,3 +76,41 @@ the VLM preflight blocks any existing owned project Pod. The independent cleanup
 workflow verifies absence three times and only deletes the exact originating
 `vlm-repeats` Pod, never seed-training or DINOv3 resources. DINOv3's implementation
 and separate authorization are unchanged.
+
+## CPU receipt recovery (2026-12-13)
+
+The original seed 17 Actions downloads expired. The CPU preflight now retrieves
+the same bytes from the two existing release assets listed in
+`scripts/prepare_confirmation_inputs.py`. It still verifies the ZIPs, inner
+archives, checkpoint contents, trainer state and six-endpoint manifest. This
+change only stages CPU inputs. Worker transfers and provider dispatch are unchanged.
+
+The read-only receipt job checks the 26 pinned original ZIPs used by its
+training, validation and infrastructure checks. These include independent cleanup
+records and the two receipts for a placement rejected before worker creation.
+There are no evaluation inputs or predictions from the sealed split in the set.
+On first use the job downloads the originals. After every receipt check passes,
+it saves them as `qwen-cpu-archives-v1` in the same repository's Actions artifacts.
+Later jobs verify the wrapper digest, exact member set, sizes and each original
+SHA-256 before installing a fresh directory. The ledger checks the hashes again.
+Run identities are still checked against GitHub. No artifact is promoted to a release.
+
+The copy requests 90 days of retention and is refreshed by a successful receipt
+job with 14 days or less remaining. There is no timer. Keep a separate copy of
+the complete Actions ZIP for longer idle periods. For offline checkpoint replay
+from a saved bundle, run from the repository root with an empty output directory.
+
+```sh
+export WAFER_VLM_CI_ARCHIVES=qwen-ci-archives
+uv run --frozen python -m scripts.qwen_ci_archives --bundle /path/to/qwen-cpu-archives-v1.zip
+uv run --frozen python -m runpod.vlm_repeat_inputs --output vlm-receipt-check
+```
+
+The second command downloads the two seed 17 releases unless
+`vlm-receipt-check/repeat-input-cache/seed17-{200,250}.zip` are already present.
+For a standalone six-checkpoint replay without the bundle, put the retained seed
+42 and 123 training ZIPs at `vlm-receipt-check/completed-43562568201.zip` and
+`vlm-receipt-check/completed-43609894428.zip` respectively and run just the
+preflight. Expect `verified_without_gpu` in `input-verification.json` and the
+manifest SHA-256 above. This standalone replay covers checkpoint integrity only.
+Full receipt reconciliation also requires the cleanup ZIPs and live run metadata.
