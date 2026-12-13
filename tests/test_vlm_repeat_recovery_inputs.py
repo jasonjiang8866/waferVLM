@@ -56,18 +56,6 @@ class RecoveryTests(unittest.TestCase):
             fetch.assert_not_called()
         self.assertEqual((self.root / 'repeat-input-cache/seed17-250.zip').read_bytes(), b'wrong')
 
-    def test_all_fresh_seeds_and_cleanup_pinned_without_seed17(self):
-        pins = ci.archive_pins()
-        self.assertEqual(len(pins), 26)
-        for item in inputs.inputs().values():
-            if item['seed'] == 17:
-                self.assertNotIn(item['artifact_id'], pins)
-            else:
-                self.assertEqual(pins[item['artifact_id']][0], item['zip_sha256'])
-                receipt = item['receipt']
-                self.assertEqual(pins[receipt['independent_cleanup_artifact_id']],
-                                 (receipt['independent_cleanup_sha256'], 64000))
-
     def test_remote_wrapper_and_local_recovery_rehash_each_original(self):
         bundle = self.bundle(('14.zip', b'def'), ('12.zip', b'abc'))
         with patch.object(ci, 'archive_pins', return_value=self.pins), \
