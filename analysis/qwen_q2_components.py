@@ -30,14 +30,16 @@ FULL = "geometry_and_components"
 REFERENCE = ROOT / "docs/evidence/qwen-q2-protected/geometry-validation.csv"
 
 
-def component_features(failed, wafer_pixels):
-    """Measure all 8-connected yellow components. Perimeters count exposed pixel edges."""
+def component_features(failed, wafer_pixels, connectivity=8):
+    """Group by 4 or 8 neighbors. Perimeters always count exposed pixel edges."""
+    if connectivity not in (4, 8):
+        raise ValueError("Expected 4 or 8 neighbors")
     padded = np.pad(np.asarray(failed, dtype=bool), 1)
     stride = padded.shape[1]
     mask = padded.tobytes()
     unseen = bytearray(mask)
     edges = (-stride, -1, 1, stride)
-    neighbors = (*edges, -stride - 1, -stride + 1, stride - 1, stride + 1)
+    neighbors = edges if connectivity == 4 else (*edges, -stride - 1, -stride + 1, stride - 1, stride + 1)
     areas, perimeters, coordinate_sums = [], [], []
     # A padded border keeps left/right edges separate and counts outside edges on the wafer rim.
     for start in np.flatnonzero(padded).tolist():
@@ -76,15 +78,15 @@ def component_features(failed, wafer_pixels):
                 component_dispersion=math.sqrt(mean_square * math.pi / wafer_pixels))
 
 
-def features(image, low, high):
+def features(image, low, high, connectivity=8):
     failed, wafer = pixel_masks(image)
     global_values = geometry_from_masks(failed, wafer, low, high)
     if global_values is None:
         return None
-    return {**global_values, **component_features(failed, int(wafer.sum()))}
+    return {**global_values, **component_features(failed, int(wafer.sum()), connectivity)}
 
 
-def measure(dataset, split, digest, cuts):
+def measure(dataset, split, digest, cuts, connectivity=8):
     if split not in ("train", "validation"):
         raise ValueError("Expected the training or development split")
     samples = []
@@ -92,7 +94,7 @@ def measure(dataset, split, digest, cuts):
         if row["split"] != split:
             raise ValueError(f"Unexpected split for {row['id']}")
         if row["label"] in CLASSES:
-            values = features(read_image(dataset, row), *cuts)
+            values = features(read_image(dataset, row), *cuts, connectivity=connectivity)
             if values is not None:
                 identity = {k: row[k] for k in ("id", "lot", "label", "image_sha256")}
                 samples.append({**identity, **values})
@@ -163,16 +165,22 @@ def check_reference(rows):
             raise ValueError(f"Development baseline differs from #98 for {row['id']}")
 
 
-def run(dataset, output, compare_development=False):
+def frozen_training(dataset, connectivity=8):
     hashes = json.loads(DATA.read_text())["dataset"]["manifest_sha256"]
     area_fit = json.loads(FIT.read_text())
     if area_fit["train_manifest_sha256"] != hashes["train"]:
         raise ValueError("Area cuts and training manifest differ")
     cuts = tuple(map(Fraction, area_fit["cut_fractions"][:2]))
-    train = measure(dataset, "train", hashes["train"], cuts)
+    train = measure(dataset, "train", hashes["train"], cuts, connectivity)
     counts = Counter(r["label"] for r in train)
     if counts != {c: area_fit["training_maps_per_class_by_bin"][c][1] for c in CLASSES}:
         raise ValueError("Training groups differ from the frozen Q2 bin")
+    return train, hashes, cuts
+
+
+def run(dataset, output, compare_development=False):
+    train, hashes, cuts = frozen_training(dataset)
+    counts = Counter(r["label"] for r in train)
     oof = leave_one_lot_out(train)
     tables = {"train-oof.csv": oof, "train-scores.csv": scores(oof, "train_oof")}
     protocol = dict(train_manifest_sha256=hashes["train"], q2_cut_fractions=list(map(str, cuts)),

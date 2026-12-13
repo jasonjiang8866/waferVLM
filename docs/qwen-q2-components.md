@@ -2,6 +2,8 @@
 
 On 110 training maps from 107 lots, adding component count to the global-geometry prototype recovered two more `loc` maps and produced two fewer false `loc` calls. Adding all four component features recovered four more `loc` maps on balance and produced four more false calls. Compactness gave the highest four-class macro-F1 of the eight comparisons. Much of its improvement came from `scratch`. [Per-map out-of-lot predictions](evidence/qwen-q2-components/train-oof.csv) · [Training scores and paired changes](evidence/qwen-q2-components/train-scores.csv)
 
+The [count × compactness follow-up](qwen-q2-factorial.md) tests both features together, compares 4 and 8 neighbors, and repeats grouped five-fold validation on training lots.
+
 ## Training lots
 
 Each row below pools one out-of-fold prediction per training image. The 110 maps comprise 16 `center`, 32 `edge-loc`, 37 `loc` and 25 `scratch`. “Global” uses area, defect-centroid radius and elongation over all failed pixels. Each single-feature row adds the named measurement to that baseline.
