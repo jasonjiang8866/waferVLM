@@ -82,7 +82,10 @@ def score_tokens(model, prompt, tokens, pad_id):
         else:
             raise ValueError(f"Unexpected processor field {key}")
         batch[key] = torch.cat([value.expand(len(LABELS), -1), extra[:, :-1]], dim=1)
-    logits = model(**batch, use_cache=False, logits_to_keep=width).logits
+    # Indexing packs the tail into contiguous rows. A strided [:, -width:, :]
+    # can make CPU linear materialize a vocabulary matrix per batch element.
+    positions = torch.arange(-width, 0, device=ids.device)
+    logits = model(**batch, use_cache=False, logits_to_keep=positions).logits
     if logits.shape[:2] != targets.shape:
         raise ValueError("Unexpected causal logit dimensions")
     selected = logits.float().log_softmax(-1).gather(-1, targets.unsqueeze(-1)).squeeze(-1)
