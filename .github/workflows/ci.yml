@@ -131,5 +131,7 @@ jobs:
       - run: uv run --frozen --extra train python -m unittest discover -s tests -v
       - name: Pinned real tokenizer and image processor (no model weights)
         run: uv run --frozen --extra train python scripts/check_processor.py
+      - name: Check Qwen label scores against eight independent multimodal forwards
+        run: uv run --frozen --extra train python -m unittest discover -s analysis/tests -p test_label_scoring.py -v
       - name: Real Trainer integration with tiny random weights
         run: uv run --frozen --extra train python scripts/check_training.py
