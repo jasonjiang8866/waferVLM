@@ -1,0 +1,119 @@
+{
+  "arm_order": [
+    "global",
+    "count",
+    "compact",
+    "both"
+  ],
+  "arms": {
+    "both": [
+      "area",
+      "radius",
+      "elongation",
+      "component_count",
+      "largest_compactness"
+    ],
+    "compact": [
+      "area",
+      "radius",
+      "elongation",
+      "largest_compactness"
+    ],
+    "count": [
+      "area",
+      "radius",
+      "elongation",
+      "component_count"
+    ],
+    "global": [
+      "area",
+      "radius",
+      "elongation"
+    ]
+  },
+  "class_codes": "CELS",
+  "classes": [
+    "center",
+    "edge-loc",
+    "loc",
+    "scratch"
+  ],
+  "contrasts": {
+    "both_vs_compact": [
+      0,
+      0,
+      -1,
+      1
+    ],
+    "both_vs_count": [
+      0,
+      -1,
+      0,
+      1
+    ],
+    "both_vs_global": [
+      -1,
+      0,
+      0,
+      1
+    ],
+    "compact_main": [
+      -0.5,
+      -0.5,
+      0.5,
+      0.5
+    ],
+    "compact_vs_global": [
+      -1,
+      0,
+      1,
+      0
+    ],
+    "count_main": [
+      -0.5,
+      0.5,
+      -0.5,
+      0.5
+    ],
+    "count_vs_global": [
+      -1,
+      1,
+      0,
+      0
+    ],
+    "interaction": [
+      1,
+      -1,
+      -1,
+      1
+    ]
+  },
+  "fold_assignment": "zero-based rank by SHA256(q2-factorial-v1/{repeat}/{lot}) mod 5",
+  "fold_codes": "ABCDE",
+  "folds": 5,
+  "paired_lot_bootstrap": {
+    "draws": 10000,
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "refit": false,
+    "seed": 20261212
+  },
+  "primary": "8 neighbors, leave one training lot out",
+  "q2_cut_fractions": [
+    "6319/51152",
+    "10583/51592"
+  ],
+  "reference_sha256": "1ad96310e766c2d0116dd40bde4a1d31f427cd4a4b6c6bf6ca05ecd5df30c0a1",
+  "repeats": 20,
+  "sensitivity_neighbors": 4,
+  "train_manifest_sha256": "6e0a80abff694c4f2581fa897edf3b3d778b292e4c45b7aea40200a01805149f",
+  "training_counts": {
+    "center": 16,
+    "edge-loc": 32,
+    "loc": 37,
+    "scratch": 25
+  },
+  "training_lots": 107
+}
