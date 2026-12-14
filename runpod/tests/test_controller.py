@@ -57,6 +57,7 @@ class ControllerTests(unittest.TestCase):
         return {
             "name": c.AUTHORIZATION + "-1234",
             "id": "pod1",
+            "mounts": {},
             "env": {
                 c.OWNER: REPOSITORY,
                 "WAFER_RUN_ID": "1234",
@@ -232,6 +233,18 @@ class ControllerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 c.cleanup(api)
             api.call.assert_not_called()
+
+    def test_unknown_mounts_never_authorize_delete(self):
+        for fields in [{}, *[dict(mounts=m) for m in (None, False, 0, "", "[]", {"global": []})]]:
+            pod = self.pod()
+            del pod["mounts"]
+            api = Mock()
+            api.listing.side_effect = [[{**pod, **fields}], [], [], []]
+            with self.subTest(fields=fields), patch.object(c.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "mount"):
+                    c.cleanup(api)
+                api.call.assert_not_called()
+                self.assertEqual(json.loads((self.out / "cleanup.json").read_text())["status"], "unknown")
 
     def test_fresh_runner_cleanup(self):
         api = Mock()

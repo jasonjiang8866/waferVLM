@@ -66,6 +66,35 @@ class StorageImportTests(unittest.TestCase):
         self.assertEqual(api.rows, [other])
         self.assertEqual(result['status'], 'cleanup_verified')
 
+    def test_cleanup_requires_the_declared_global_mount_only(self):
+        for mounts in (None, False, 0, '', {}, [], ['data'], {**pod()['mounts'], 'other': []},
+                       {'global': [{'volumeId': 'wrong', 'path': m.MOUNT}]},
+                       {'global': [{'volumeId': 'gsb_one', 'path': '/wrong'}]}):
+            api = CleanupAPI([dict(pod(), mounts=mounts)])
+            with self.subTest(mounts=mounts), self.assertRaisesRegex(ValueError, 'Global Volume'):
+                m.cleanup(api, PREFIX, SOURCE)
+            self.assertEqual(api.deleted, [])
+        legacy = pod()
+        del legacy['env']['WAFER_STORAGE_VOLUME']
+        api = CleanupAPI([legacy])
+        with self.assertRaisesRegex(ValueError, 'Global Volume'):
+            m.cleanup(api, PREFIX, SOURCE)
+        self.assertEqual(api.deleted, [])
+        m.cleanup(api, PREFIX, SOURCE, 'gsb_one')
+        self.assertEqual(api.deleted, ['/pods/owned'])
+
+    def test_duplicate_import_role_is_ambiguous(self):
+        api = CleanupAPI([pod(), dict(pod(), id='second')])
+        with self.assertRaisesRegex(ValueError, 'Ambiguous'):
+            m.cleanup(api, PREFIX, SOURCE)
+        self.assertEqual(api.deleted, [])
+
+    def test_cleanup_cannot_override_selected_volume_with_pod_metadata(self):
+        api = CleanupAPI([pod()])
+        with self.assertRaisesRegex(ValueError, 'Global Volume'):
+            m.cleanup(api, PREFIX, SOURCE, 'different')
+        self.assertEqual(api.deleted, [])
+
     def test_receipt_integrity_rejects_corruption_and_missing_files(self):
         selected, _ = m.plan(m.DATASETS)
         rows = []
