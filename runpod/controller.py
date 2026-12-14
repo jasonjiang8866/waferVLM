@@ -345,8 +345,8 @@ def cleanup(api):
             pod_id = matches[0].get("id", "")
             if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", pod_id):
                 raise RuntimeError("Invalid Pod ID")
-            if matches[0].get("mounts"):
-                raise RuntimeError("Unexpected persistent mount; inspect before deletion")
+            if matches[0].get("mounts") not in ({}, []):
+                raise RuntimeError("Cannot verify absence of persistent mounts")
             if "started_epoch" not in state:
                 started = float(matches[0]["env"]["WAFER_STARTED"])
                 if not finite(started, 1) or started > time.time():

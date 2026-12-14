@@ -38,7 +38,7 @@ class ArchiveLifecycle(unittest.TestCase):
                     evidence = dict(controller_sha='a'*40, config_sha256=fixture.plan['config_sha256'],
                         gpu=spec['gpu'], regions=['TEST-1'], cost=controller.quote(spec['gpu_hourly_usd'], spec['ledger']),
                         ledger=spec['ledger'])
-                    pod = dict(id='pod1', name=controller.AUTHORIZATION+f'-vlm{seed}-1234',
+                    pod = dict(id='pod1', name=controller.AUTHORIZATION+f'-vlm{seed}-1234', mounts={},
                         env={controller.OWNER:controller.REPOSITORY, 'WAFER_RUN_ID':'1234',
                              'WAFER_AUTHORIZATION':controller.AUTHORIZATION, 'WAFER_EXPERIMENT':f'vlm-seed{seed}'},
                         gpu={'id':spec['gpu']}, dataCenterId='TEST-1', cost=.89)

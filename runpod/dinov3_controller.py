@@ -310,7 +310,9 @@ def cleanup(api):
                 return
         else:
             absent = 0
-            if len(matches) != 1 or not owned(matches[0], run) or matches[0].get('mounts'):
+            if (len(matches) != 1 or not owned(matches[0], run)
+                    or (state.get('pod_id') and matches[0].get('id') != state['pod_id'])
+                    or matches[0].get('mounts') not in ({}, [])):
                 raise ValueError('Cleanup ownership/persistent mount mismatch')
             pod = matches[0]
             if not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', pod.get('id', '')):
