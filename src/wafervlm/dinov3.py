@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 from .dinov3_backbones import BACKBONES
-from .core import LABELS, audit_dataset, checked_image, metrics, sha256_file, write_json, write_jsonl
+from .core import LABELS, audit_dataset, checked_image, metrics, read_jsonl, sha256_file, write_json, write_jsonl
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -135,12 +135,14 @@ def make_classifier(backbone, mode, rank=8):
             self.backbone.eval()
             return self
 
-        def forward(self, pixel_values):
+        def encode(self, pixel_values):
             with torch.no_grad() if self.mode == "linear" else nullcontext():
                 tokens = self.backbone(pixel_values=pixel_values).last_hidden_state
                 patches = tokens[:, 1 + config.num_register_tokens:]
-                features = torch.cat((tokens[:, 0], patches.mean(dim=1)), dim=-1)
-            return self.head(features.float())
+                return torch.cat((tokens[:, 0], patches.mean(dim=1)), dim=-1).float()
+
+        def forward(self, pixel_values):
+            return self.head(self.encode(pixel_values))
 
     model = Classifier().to(next(backbone.parameters()).device)
     assert_trainable(model)
@@ -210,20 +212,41 @@ def check_deadline(deadline):
         raise TimeoutError("DINOv3 workload time limit reached")
 
 
-def predict(model, dataset, rows, device, batch_size=8, deadline=None):
+def _linear_features(model, dataset, rows, device, batch_size, deadline):
+    """Store detached features in manifest order for this fit only."""
+    import torch
+    features, targets = [], []
+    model.eval()
+    with torch.no_grad(), autocast(device):
+        for offset in range(0, len(rows), batch_size):
+            check_deadline(deadline)
+            pixels, labels = batch_inputs(dataset, rows[offset:offset + batch_size], device)
+            features.append(model.encode(pixels))
+            targets.append(labels)
+    return torch.cat(features), torch.cat(targets)
+
+
+def predict(model, dataset, rows, device, batch_size=8, deadline=None, *, feature_cache=None):
     import torch
     model.eval()
+    if feature_cache is not None and model.mode != "linear":
+        raise ValueError("Feature caching requires a frozen linear backbone")
+    classifier = model if feature_cache is None else model.head
     predictions, loss_sum = [], 0.0
     for offset in range(0, len(rows), batch_size):
         check_deadline(deadline)
         part = rows[offset:offset + batch_size]
         synchronize(device)
         started = time.perf_counter()
-        pixels, labels = batch_inputs(dataset, part, device)
+        if feature_cache is None:
+            inputs, labels = batch_inputs(dataset, part, device)
+        else:
+            features, targets = feature_cache
+            inputs, labels = features[offset:offset + len(part)], targets[offset:offset + len(part)]
         synchronize(device)
         forward_start = time.perf_counter()
         with torch.inference_mode(), autocast(device):
-            logits = model(pixels).float()
+            logits = classifier(inputs).float()
             if not torch.isfinite(logits).all():
                 raise ValueError("Non-finite validation logits")
             loss_sum += torch.nn.functional.cross_entropy(logits, labels, reduction="sum").item()
@@ -241,11 +264,15 @@ def predict(model, dataset, rows, device, batch_size=8, deadline=None):
                  mean_end_to_end_seconds=sum(p["seconds"] for p in predictions) / len(rows),
                  mean_forward_seconds=sum(p["forward_seconds"] for p in predictions) / len(rows),
                  timing="Includes checksum/decode/preprocess/transfer; forward includes argmax probabilities transfer; no warmup")
+    if feature_cache is not None:
+        score["timing"] = "Cached feature slice and head only; excludes feature extraction"
+        score["mean_cached_head_seconds"] = score.pop("mean_forward_seconds")
+        score.pop("mean_end_to_end_seconds")
     return predictions, score
 
 
 def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, device="cuda",
-          timeout_seconds=None, backbone_size="small"):
+          timeout_seconds=None, backbone_size="small", cache_linear_features=False):
     import torch
     from transformers import set_seed
     from .experiment import new_output, provenance, seal_output
@@ -260,6 +287,8 @@ def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, devic
             or type(cap) is not int or not 1 <= cap <= cfg["max_work_seconds"]
             or learning_rate not in rates or device not in ("cuda", "cpu")):
         raise ValueError("Training arguments outside the declared DINOv3 recipe")
+    if cache_linear_features and mode != "linear":
+        raise ValueError("Feature caching requires a frozen linear backbone")
     rows = check_data(dataset)
     output = new_output(output)
     started = time.monotonic()
@@ -271,6 +300,8 @@ def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, devic
         counts = assert_trainable(model)
         config = {**cfg, "mode": mode, "seed": seed, "epochs": epochs,
                   "learning_rate": learning_rate, "device": device, "timeout_seconds": cap}
+        if cache_linear_features:
+            config["cache_linear_features"] = True
         info = provenance(dataset, cfg["model_revision"], config)
         info.update(model_id=cfg["model_id"], prompt=None, model_family="dinov3",
                     validation_sha256=cfg["validation_sha256"], parameter_counts=counts,
@@ -291,17 +322,34 @@ def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, devic
         adapter_updates = 0
         if device == "cuda":
             torch.cuda.reset_peak_memory_stats()
+        feature_cache = {}
+        cache_stats = {}
+        if cache_linear_features:
+            synchronize(device)
+            cache_start = time.monotonic()
+            for split in ("train", "validation"):
+                feature_cache[split] = _linear_features(
+                    model, dataset, rows[split], device, cfg["batch_size"], deadline)
+            synchronize(device)
+            cache_stats["feature_extraction_seconds"] = time.monotonic() - cache_start
+            cache_stats["cached_features"] = {split: len(values[0]) for split, values in feature_cache.items()}
+        classifier = model.head if cache_linear_features else model
         for epoch in range(1, epochs + 1):
             model.train()
             order = torch.randperm(len(rows["train"]), generator=generator).tolist()
             loss_sum, epoch_start = 0.0, time.monotonic()
             for offset in range(0, len(order), cfg["batch_size"]):
                 check_deadline(deadline)
-                part = [rows["train"][i] for i in order[offset:offset + cfg["batch_size"]]]
-                pixels, labels = batch_inputs(dataset, part, device)
+                indices = order[offset:offset + cfg["batch_size"]]
+                if cache_linear_features:
+                    features, targets = feature_cache["train"]
+                    inputs, labels = features[indices], targets[indices]
+                else:
+                    part = [rows["train"][i] for i in indices]
+                    inputs, labels = batch_inputs(dataset, part, device)
                 optimizer.zero_grad(set_to_none=True)
                 with autocast(device):
-                    loss = torch.nn.functional.cross_entropy(model(pixels).float(), labels)
+                    loss = torch.nn.functional.cross_entropy(classifier(inputs).float(), labels)
                 if not torch.isfinite(loss):
                     raise ValueError("Non-finite training loss")
                 loss.backward()
@@ -315,12 +363,13 @@ def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, devic
                     adapter_updates += 1
                 torch.nn.utils.clip_grad_norm_(trainable, cfg["max_grad_norm"], error_if_nonfinite=True)
                 optimizer.step()
-                loss_sum += loss.item() * len(part)
-                seen += len(part)
+                loss_sum += loss.item() * len(indices)
+                seen += len(indices)
                 updates += 1
             synchronize(device)
             training_seconds = time.monotonic() - epoch_start
-            predictions, score = predict(model, dataset, rows["validation"], device, cfg["batch_size"], deadline)
+            predictions, score = predict(model, dataset, rows["validation"], device, cfg["batch_size"], deadline,
+                                         feature_cache=feature_cache.get("validation"))
             history.append(dict(epoch=epoch, train_loss=loss_sum / len(order), validation=score,
                                 examples_seen=seen, optimizer_steps=updates, training_seconds=training_seconds))
             # Strict improvement preserves the earliest epoch on a tie.
@@ -330,6 +379,14 @@ def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, devic
                 write_jsonl(output / "predictions.jsonl", predictions)
                 write_json(output / "metrics.json", score)
             write_json(output / "history.json", history)
+        if cache_linear_features:
+            restore_weights(model, output / "selected.safetensors")
+            selected = read_jsonl(output / "predictions.jsonl")
+            predictions, score = predict(model, dataset, rows["validation"], device, cfg["batch_size"], deadline)
+            if any(a["prediction"] != b["prediction"] for a, b in zip(selected, predictions, strict=True)):
+                raise ValueError("Selected cached and full-image predictions differ")
+            write_jsonl(output / "predictions.jsonl", predictions)
+            write_json(output / "metrics.json", score)
         if mode == "lora" and not adapter_updates:
             raise ValueError("No nonzero LoRA gradient observed")
         assert_trainable(model)
@@ -337,7 +394,7 @@ def train(dataset, output, mode, seed=17, learning_rate=None, epochs=None, devic
             selected_macro_f1=best, examples_seen=seen, optimizer_steps=updates,
             nonzero_adapter_gradient_steps=adapter_updates, elapsed_seconds=time.monotonic() - started,
             peak_allocated_bytes=torch.cuda.max_memory_allocated() if device == "cuda" else None,
-            test_evaluated=False, holdout_accessed=False))
+            test_evaluated=False, holdout_accessed=False, **cache_stats))
     except BaseException as exc:
         write_json(output / "status.json", {"status": "failed", "error_type": type(exc).__name__})
         raise

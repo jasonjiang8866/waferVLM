@@ -75,7 +75,8 @@ def verify(root, launch, small_archive=None):
         backbone, cfg = BACKBONES[size], recipe(size)
         info, summary, history = read('run'), read('training'), read('history')
         expected = {**cfg, 'seed':seed, 'mode':mode, 'device':'cuda', 'learning_rate':plan()['learning_rates'][mode]}
-        if (any(info['config'].get(k) != v for k,v in expected.items())
+        if (info['config'].get('cache_linear_features', False)
+                or any(info['config'].get(k) != v for k,v in expected.items())
                 or info['model_id'] != backbone.model_id or info['model_revision'] != backbone.revision
                 or info['base_weights_sha256'] != backbone.weights_sha256 or info['source_sha'] != launch['controller_sha']
                 or info['image_digest'] != launch['image'].split('@')[1] or info['gpu'] != GPU
