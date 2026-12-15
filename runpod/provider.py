@@ -138,33 +138,13 @@ class Runpod:
 def budget(api, reserve=1):
     if not finite(reserve, 0.01):
         raise ValueError("Invalid budget reserve")
+    # Worker bundles also import provider.py without the controller-only reader.
+    from runpod.account_budget import amount, read_account
+
     now = datetime.now(timezone.utc)
-    result = request(
-        "https://api.runpod.io/graphql",
-        token=api.key,
-        method="POST",
-        body={
-            "query": "query SmokeBudget($start: DateTime!, $end: DateTime!) { myself { clientBalance currentSpendPerHr dailyCharges(startDate: $start, endDate: $end) { amount } } }",
-            "variables": {
-                "start": now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat(),
-                "end": now.isoformat(),
-            },
-        },
-    )
-    if result.get("errors"):
-        raise RuntimeError("Budget query failed")
-    account = result.get("data", {}).get("myself") or {}
-    balance, spend, charges = (
-        account.get("clientBalance"),
-        account.get("currentSpendPerHr"),
-        account.get("dailyCharges"),
-    )
-    if not finite(balance) or not finite(spend) or not isinstance(charges, list):
-        raise RuntimeError("Missing budget information")
-    amounts = [c.get("amount") for c in charges if isinstance(c, dict)]
-    if len(amounts) != len(charges) or not all(finite(x, -math.inf) for x in amounts):
-        raise RuntimeError("Invalid billing history")
-    if balance < reserve or sum(abs(x) for x in amounts) + spend + reserve > 500:
+    balance, spend, charged = read_account(api.call, now)
+    required = amount(reserve)
+    if balance < required or charged + spend + required > 500:
         raise RuntimeError("Insufficient experiment reserve or $500 monthly budget headroom")
     return {
         "reserve_usd": reserve,

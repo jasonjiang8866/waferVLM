@@ -20,7 +20,7 @@ VLM_RUN = '43562568201'
 VLM_SHA = '537e59bd34e1415bf5091b90bb270fcc3ac08f22'
 VLM_AUTH = 'wafer-20261107-usd20'
 # Reserve the ENTIRE separately approved VLM allowance, not just one hour of
-# currentSpendPerHr. Deliberately conservative about billing/reporting lag.
+# account spend (spendRate.current). Deliberately conservative about billing/reporting lag.
 VLM_ACCOUNT_RESERVE_USD = 30.0
 CPU_FAILED_RUN = '43566277450'
 PAID = json.loads(Path(__file__).with_name('dinov3-paid-history.json').read_text())
