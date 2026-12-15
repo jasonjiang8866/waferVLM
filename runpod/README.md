@@ -31,6 +31,28 @@ budget state. The first attempt passed the 8-step smoke but timed out at
 The user subsequently raised the aggregate runtime ceiling to **500 minutes**;
 the total US$20 cap and per-GPU price caps remain unchanged.
 
+## Account budget preflight
+
+The wafer, VLM, DINOv3 and storage-import controllers share this preflight.
+The controller reads [balanceAmount](https://docs.runpod.io/api-reference-v2/billing/get-the-account-balance)
+and [daily billing records](https://docs.runpod.io/api-reference-v2/billing/get-aggregated-billing-history)
+with `billing:read`. It reads [spendRate.current](https://docs.runpod.io/api-reference-v2/account/get-account-limits)
+with `account:read`. This USD/hour rate includes storage. A numeric zero is valid.
+A missing current rate, a limit alone, a failed read or an inconsistent billing
+response blocks allocation. There is no legacy fallback.
+
+The balance must cover the reserve. The US$500 monthly check adds the absolute
+daily charges since UTC month start, current spend for one hour
+and the reserve. Billing can lag. All project limits still apply.
+
+After review, the manual [account check](../.github/workflows/runpod-budget-check.yml)
+on `main` checks the repository secret without renting compute. Select
+`compare_legacy` while GraphQL is available to compare both APIs with the same
+key. The check prints only status and exact matches for balance, hourly rate
+and conservative monthly charges. Separate reads can straddle a billing update.
+Investigate differences before paid use. One matching snapshot cannot establish
+equivalence across all resource types.
+
 ## Latest completed result
 
 [Run 42682266526](https://github.com/jasonjiang8866/waferVLM/actions/runs/42682266526) completed 200→250→300 at constant LR 5e-5. Step 250 validation accuracy was **78.125%**, macro-F1 **0.773992**, invalid outputs **0/160**. No new test or holdout inference ran. Incremental conservative cost was **US$0.523039 / 34.911 minutes** on RTX 4090. See [results, hashes and recovery](../docs/continuation-300-results.md).
