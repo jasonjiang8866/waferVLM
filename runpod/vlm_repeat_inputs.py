@@ -148,19 +148,24 @@ def prepare(paths, output, dataset, expected=None):
 
 def preflight_inputs(output):
     from runpod.vlm_ledger import dataset_metadata
+    from scripts.prepare_confirmation_inputs import download_release
     output = Path(output)
     cache = output / 'repeat-input-cache'; cache.mkdir(exist_ok=True)
     # Reuse already reverified ledger downloads instead of transferring them twice.
     for key, pin in inputs().items():
-        if pin['seed'] in (42, 123):
-            previous = output / f"completed-{pin['receipt']['run_id']}.zip"
-        elif pin.get('step') == 250:
-            previous = output / 'historical-result.zip'
-        else:
-            continue
         dest = cache / (key + '.zip')
-        if previous.exists() and not dest.exists():
-            os.link(previous, dest)
+        if dest.exists():
+            continue
+        if pin['seed'] == 17:
+            previous = output / 'historical-result.zip'
+            if pin['step'] == 250 and previous.exists():
+                os.link(previous, dest)
+            else:
+                download_release(pin['step'], dest)
+        else:
+            previous = output / f"completed-{pin['receipt']['run_id']}.zip"
+            if previous.exists():
+                os.link(previous, dest)
     paths = archives(cache)
     expected = json.loads(FROZEN.read_text())
     with tempfile.TemporaryDirectory() as tmp:

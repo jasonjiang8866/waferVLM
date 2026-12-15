@@ -29,7 +29,7 @@ class RepeatLifecycle(unittest.TestCase):
             cost=c.quote(.89,self.ledger), ledger=self.ledger)
 
     def pod(self):
-        return dict(id='pod1',name=c.AUTHORIZATION+'-vlmrepeats-1234',
+        return dict(id='pod1',mounts={},name=c.AUTHORIZATION+'-vlmrepeats-1234',
             env={c.OWNER:c.REPOSITORY,'WAFER_RUN_ID':'1234','WAFER_AUTHORIZATION':c.AUTHORIZATION,
                  'WAFER_EXPERIMENT':'vlm-repeats','WAFER_STARTED':str(time.time()-60),'WAFER_RATE':'.89',
                  'WAFER_PRIOR_USD':str(self.ledger['usd']),'WAFER_PRIOR_SECONDS':str(self.ledger['seconds'])})

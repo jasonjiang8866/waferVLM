@@ -50,13 +50,30 @@ def owns(pod, prefix, source):
             and pod.get('env', {}).get('WAFER_STORAGE_SOURCE') == source)
 
 
-def cleanup(api, prefix, source):
+def check_mount(pod, volume_id):
+    # Independent cleanup has no local report. Use the launch marker, never
+    # the observed mount itself, to identify the selected Global Volume.
+    marker = pod['env'].get('WAFER_STORAGE_VOLUME', volume_id)
+    expected = marker if volume_id is None else volume_id
+    if (not isinstance(expected, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', expected)
+            or marker != expected
+            or pod.get('mounts') != {'global': [{'volumeId': expected, 'path': MOUNT}]}):
+        raise ValueError('Global Volume identity/path mismatch')
+
+
+def cleanup(api, prefix, source, volume_id=None):
     # Inventory also reconciles a create whose HTTP outcome was unknown.
+    pods = [p for p in api.listing('/pods', 'pods') if owns(p, prefix, source)]
+    if len({p['name'] for p in pods}) != len(pods):
+        raise ValueError('Ambiguous storage Pod ownership')
+    for pod in pods:
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', pod.get('id', '')):
+            raise ValueError('Invalid Pod identity')
+        check_mount(pod, volume_id)
     deleted = []
-    for pod in api.listing('/pods', 'pods'):
-        if owns(pod, prefix, source):
-            api.call('/pods/' + pod['id'], method='DELETE')
-            deleted.append(pod['id'])
+    for pod in pods:
+        api.call('/pods/' + pod['id'], method='DELETE')
+        deleted.append(pod['id'])
     for _ in range(12):
         remaining = [p['id'] for p in api.listing('/pods', 'pods') if owns(p, prefix, source)]
         if not remaining:
@@ -70,7 +87,8 @@ def payload(prefix, source, mode, volume_id, cpu):
             'entrypoint': ['python'], 'cmd': ['-c', 'import time; time.sleep(2100)'],
             'cpu': {'id': cpu['id'], 'vcpuCount': 2}, 'cloud': 'SECURE', 'disk': 5,
             'mounts': {'global': [{'volumeId': volume_id, 'path': MOUNT}]},
-            'ports': [], 'env': {'WAFER_STORAGE_RUN': prefix, 'WAFER_STORAGE_SOURCE': source}}
+            'ports': [], 'env': {'WAFER_STORAGE_RUN': prefix, 'WAFER_STORAGE_SOURCE': source,
+                                 'WAFER_STORAGE_VOLUME': volume_id}}
 
 
 def verify_pod(pod, prefix, source, mode, volume_id):
@@ -79,8 +97,7 @@ def verify_pod(pod, prefix, source, mode, volume_id):
     if (pod.get('gpu') or pod.get('cpu', {}).get('vcpuCount') != 2
             or not finite(pod.get('cost'), 0.000001) or pod['cost'] > MAX_RATE):
         raise ValueError('Unexpected compute or price')
-    if pod.get('mounts', {}).get('global') != [{'volumeId': volume_id, 'path': MOUNT}]:
-        raise ValueError('Global Volume identity/path mismatch')
+    check_mount(pod, volume_id)
 
 
 def bundle():
@@ -214,12 +231,12 @@ def execute(api, args):
             diagnostics = {'mode': mode}
             report['attempted_stages'].append(diagnostics)
             report['stages'].append(stage(api, mode, prefix, source, volume_id, cpus[0], selected, deadline, diagnostics))
-            report['cleanup'] = cleanup(api, prefix, source)
+            report['cleanup'] = cleanup(api, prefix, source, volume_id)
             save()
         report['status'] = 'accepted'
     finally:
         try:
-            report['cleanup'] = cleanup(api, prefix, source)
+            report['cleanup'] = cleanup(api, prefix, source, volume_id)
         except Exception:
             report['status'] = 'cleanup_unverified'
             raise
@@ -245,7 +262,8 @@ def main():
     args = p.parse_args()
     api = Runpod()
     if args.action == 'cleanup':
-        result = cleanup(api, identity(args.run_id, args.attempt), os.environ.get('GITHUB_SHA', ''))
+        result = cleanup(api, identity(args.run_id, args.attempt), os.environ.get('GITHUB_SHA', ''),
+                         args.volume_id or None)
         args.output.mkdir(parents=True, exist_ok=True)
         (args.output / 'cleanup.json').write_text(json.dumps(result, indent=2) + '\n')
     else:

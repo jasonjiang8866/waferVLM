@@ -244,6 +244,30 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(sleep.call_count,19)
             self.assertEqual(sum(c.args[0] for c in sleep.call_args_list),285)
 
+    def test_both_dino_cleanups_require_known_id_and_explicit_empty_mounts(self):
+        from runpod import dinov3_controller
+
+        for module in (dinov3_controller, controller):
+            env = dict(WAFER_MANAGED_BY=module.REPOSITORY, DINO_RUN_ID='123', DINO_AUTH=module.AUTH)
+            row = dict(name=module.AUTH+'-123', id='owned', env=env)
+            refused = [{}, dict(id='other', mounts=[]),
+                       *[dict(mounts=m) for m in (None, False, 0, '', ['vol'], {'global': []})]]
+            for fields in refused + [dict(mounts={}), dict(mounts=[])]:
+                with (self.subTest(module=module.__name__, fields=fields),
+                      tempfile.TemporaryDirectory() as tmp, patch.object(module, 'OUT', Path(tmp)),
+                      patch.object(module, 'identity', return_value='123'), patch.object(module.time, 'sleep')):
+                    module.save('provision.json', dict(pod_id='owned'))
+                    api = Mock()
+                    api.listing.side_effect = [[{**row, **fields}], [], [], []]
+                    if fields in refused:
+                        with self.assertRaisesRegex(ValueError, 'ownership'):
+                            module.cleanup(api)
+                        api.call.assert_not_called()
+                    else:
+                        module.cleanup(api)
+                        api.call.assert_called_once_with('/pods/owned', 'DELETE')
+                        self.assertEqual(api.listing.call_count, 4)
+
     def test_cleanup_requires_consecutive_inventory_absence(self):
         api=Mock();api.listing.return_value=[]
         with tempfile.TemporaryDirectory() as tmp, patch.object(controller,'OUT',Path(tmp)), \
