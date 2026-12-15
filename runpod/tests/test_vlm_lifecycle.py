@@ -181,7 +181,7 @@ class LifecycleTests(unittest.TestCase):
             ledger=specification()['ledger'])
 
     def pod(self):
-        return dict(id='pod1', name=c.AUTHORIZATION+'-vlm42-1234',
+        return dict(id='pod1', mounts=[], name=c.AUTHORIZATION+'-vlm42-1234',
             env={c.OWNER:c.REPOSITORY, 'WAFER_RUN_ID':'1234',
                  'WAFER_AUTHORIZATION':c.AUTHORIZATION, 'WAFER_EXPERIMENT':'vlm-seed42',
                  'WAFER_STARTED':str(time.time()-60), 'WAFER_RATE':'.89'},
@@ -224,6 +224,18 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result['status'],'verified_absent')
         self.assertGreater(result['estimated_total_usd'], 5.903039)
         self.assertGreater(result['estimated_total_seconds'], 491.911*60)
+
+    def test_unknown_mounts_keep_cleanup_unverified(self):
+        row = self.pod()
+        del row['mounts']
+        for fields in [{}, *[dict(mounts=m) for m in (None, False, 0, '', ['volume'], {'network': []})]]:
+            api = Mock()
+            api.listing.side_effect = [[{**row, **fields}], [], [], []]
+            with self.subTest(fields=fields), patch.object(c.time, 'sleep'):
+                with self.assertRaisesRegex(RuntimeError, 'mount'):
+                    c.cleanup(api)
+                api.call.assert_not_called()
+                self.assertEqual(json.loads((self.out/'cleanup.json').read_text())['status'], 'unknown')
 
     def test_cleanup_refuses_other_experiment_even_with_same_owner(self):
         pod = self.pod(); pod['env']['WAFER_EXPERIMENT']='dinov3'

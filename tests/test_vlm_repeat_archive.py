@@ -138,7 +138,7 @@ class RepeatArchive(unittest.TestCase):
                     evidence=dict(controller_sha=self.spec['controller_sha'],config_sha256=self.spec['config_sha256'],
                         inputs=dict(manifest_sha256=self.spec['input_manifest_sha256']),gpu=self.spec['gpu'],
                         regions=['TEST-1'],cost=controller.quote(.89,prior),ledger=prior)
-                    pod=dict(id='pod1',name=controller.AUTHORIZATION+'-vlmrepeats-1234',
+                    pod=dict(id='pod1',name=controller.AUTHORIZATION+'-vlmrepeats-1234',mounts=[],
                         env={controller.OWNER:controller.REPOSITORY,'WAFER_RUN_ID':'1234',
                              'WAFER_AUTHORIZATION':controller.AUTHORIZATION,'WAFER_EXPERIMENT':'vlm-repeats'},
                         gpu={'id':self.spec['gpu']},dataCenterId='TEST-1',cost=.89)

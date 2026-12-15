@@ -145,7 +145,7 @@ class FinishPricing(unittest.TestCase):
 
     def test_recovered_cleanup_does_not_reapply_launch_price_or_receipt_gates(self):
         for resumed in ('0', '1'):
-            pod = dict(id='owned1', name=c.AUTHORIZATION+'-vlmrepeats-1234', env={
+            pod = dict(id='owned1', mounts=[], name=c.AUTHORIZATION+'-vlmrepeats-1234', env={
                 c.OWNER:c.REPOSITORY, 'WAFER_RUN_ID':'1234', 'WAFER_AUTHORIZATION':c.AUTHORIZATION,
                 'WAFER_EXPERIMENT':'vlm-repeats', 'WAFER_STARTED':str(time.time()-60),
                 'WAFER_RATE':'2.69', 'WAFER_PRIOR_USD':str(self.ledger['usd']),
