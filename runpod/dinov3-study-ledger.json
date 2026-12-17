@@ -541,6 +541,37 @@
           "checked_epoch": 1796056296.057269
         }
       }
+    },
+    {
+      "run_id": 49107745149,
+      "artifact_id": 16673931812,
+      "zip_sha256": "9801fbb2741da523c6fbda7a0722b80df3eb7eb2288e63177344c8f96782fc86",
+      "cleanup": {
+        "status": "verified_absent",
+        "run_id": "49107745149",
+        "checks": 3,
+        "persistent_volumes_created": false,
+        "checked_epoch": 1797164394.550617,
+        "elapsed_billing_bound_s": 486.5824284553528,
+        "estimated_usd": 0.12150079091489314,
+        "cumulative_estimated_usd": 2.6438189008285127,
+        "cumulative_runtime_bound_s": 9506.706005096436,
+        "within_cap": true
+      },
+      "controller_sha": "8f2317ee3f34913d2cf99329331f9b85c869289b",
+      "conclusion": "success",
+      "independent": {
+        "run_id": 49108737078,
+        "artifact_id": 16674361005,
+        "zip_sha256": "427088ef3b2c387d0dbac92145e04a34a93b0872b20d1870f113d855d9aa90c3",
+        "cleanup": {
+          "status": "verified_absent",
+          "run_id": "49107745149",
+          "checks": 12,
+          "persistent_volumes_created": false,
+          "checked_epoch": 1797164528.525236
+        }
+      }
     }
   ]
 }
